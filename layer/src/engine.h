@@ -240,6 +240,7 @@ public:
     StickShape StickShapeOf(int hand) const { return prof->sticks[hand]; }
     // The pose the game's grip (kind 0) or aim (kind 1) space of a hand is moved by; false = leave it.
     bool OffsetPose(int hand, int kind, XrPosef& out) const;
+    bool SteadyAimOn() const { return steadyAimSwitched || !steadyAimHolds.empty(); } // extra steadying for long shots
     OffsetStyle offs; // live controller offsets (from the profile, changed in the headset)
 
     // ---------------- what the overlay draws (each view has a version that changes with its look)
@@ -294,6 +295,7 @@ public:
 
     // ---------------- actions and helpers used by the feature classes
     void ScreenAction(const Action& a);  // screen on/off, monitor, frame rate, place
+    void OffsetsChanged() { offsetsPanel.Changed(); } // saved a moment later
     void OffsetsAction(const Action& a); // panel, enable, on, off, grab, reset
     void Toast(const std::string& s, double sec = 2.0);
     void UpdateSetup();               // guided setup of positions (adjust.cpp)
@@ -363,6 +365,10 @@ private:
     std::map<int, std::string> padHolds;
     std::vector<std::pair<std::string, double>> padPulses;
     void UpdateGamepad();
+    // steady aim: switched on, or held by these bindings
+    bool steadyAimSwitched = false;
+    std::set<int> steadyAimHolds;
+    bool SteadyAimAction(const Action& a, int bi); // true: it lasts until EndAction
     WheelRun wr;
     double now = 0, lastNow = 0;
     // What a grip is holding while things are being placed by hand.

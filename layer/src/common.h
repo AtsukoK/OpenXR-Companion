@@ -105,29 +105,3 @@ struct PoseSmoother {
     void Reset() { init = false; }
     XrPosef Apply(const XrPosef& in, float dt, float strength);
 };
-
-// Game-wide steadying of one game hand space (grip or aim), as the game reads it at time t.
-// Only fully tracked poses are steadied; anything else passes through untouched and restarts the filter,
-// so a lost or inferred controller never drags the steadied hand toward a stale or zero position.
-// The game may ask for several times per frame (e.g. now and the predicted display time): each time gets
-// the steadied answer it had (the correction recorded for the nearest time, applied to the raw pose),
-// so the hand never flips between a raw and a steadied pose.
-struct SpaceSteady {
-    PoseSmoother f;
-    XrTime last = 0;
-    struct Rec {
-        XrTime t = 0;
-        XrQuaternionf dq{ 0, 0, 0, 1 };
-        XrVector3f dp{ 0, 0, 0 };
-    };
-    Rec hist[16];
-    int next = 0;
-    void Reset() {
-        f.Reset();
-        last = 0;
-        for (auto& h : hist)
-            h = Rec{};
-    }
-    // returns the pose to hand the game; flags = the runtime's location flags
-    XrPosef Step(XrTime t, const XrPosef& raw, uint64_t flags, float strength);
-};

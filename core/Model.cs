@@ -61,7 +61,7 @@ public class BlockOpenConv : ChoiceConverter
 public class TypeConv : ChoiceConverter
 {
     protected override bool Exclusive => true;
-    protected override IEnumerable<string> Values(ITypeDescriptorContext c) => new[] { "none", "key", "sequence", "xr_input", "gamepad", "wheel", "back", "close", "layer", "reload", "keyboard", "page", "adjust", "screen", "controller_offsets", "headset_mirror", "settings_menu" };
+    protected override IEnumerable<string> Values(ITypeDescriptorContext c) => new[] { "none", "key", "sequence", "xr_input", "gamepad", "wheel", "back", "close", "layer", "reload", "keyboard", "page", "adjust", "screen", "controller_offsets", "steady_aim", "headset_mirror", "settings_menu" };
 }
 public class ModeConv : ChoiceConverter
 {
@@ -314,6 +314,7 @@ public class OffsetsModel
     [JsonPropertyName("link_hands")] public bool LinkHands { get; set; } = true;
     [JsonPropertyName("aim_same_as_grip")] public bool AimSame { get; set; } = true;
     [JsonPropertyName("smoothing")] public float Smoothing { get; set; } = 0f;
+    [JsonPropertyName("aim_steady")] public float AimSteady { get; set; } = 0.5f;
     [JsonPropertyName("left")] public HandOffsetsModel Left { get; set; } = new();
     [JsonPropertyName("right")] public HandOffsetsModel Right { get; set; } = new();
 }
@@ -542,6 +543,7 @@ public class ActionModel
         "screen" => $"screen {Mode} {Place}".Trim(),
         "controller_offsets" => $"controller offsets {Mode}".Trim(),
         "headset_mirror" => $"headset mirror {Mode}".Trim(),
+        "steady_aim" => $"steady aim {Mode}".Trim(),
         "settings_menu" => "in-game settings menu",
         _ => Type,
     };

@@ -154,6 +154,13 @@ public class BindingPage : UserControl
         notLayers.Changed += () => { if (Same(b.NotLayers, notLayers.Value)) return; b.NotLayers = notLayers.Value; Fire(); };
         block.SelectionChanged += (s, e) => { if (loading || block.Code == null || b.Block == block.Code) return; b.Block = block.Code; howJustSet = false; Sync(); Fire(); };
         passthrough.IsCheckedChanged += (s, e) => { if (loading || b.TapPassthrough == (passthrough.IsChecked == true)) return; b.TapPassthrough = passthrough.IsChecked == true; ShowWarnings(); Fire(); };
+        action.Picked += () =>
+        {
+            if (b.Action?.Type != ActionType.SteadyAim || b.Block == "none") return;
+            b.Block = "none"; // it goes with the game's own aim button, which the game must still get
+            loading = true; block.Code = b.Block; loading = false;
+            Sync();
+        };
         action.Changed += Fire;
         tapOwn.IsCheckedChanged += (s, e) =>
         {

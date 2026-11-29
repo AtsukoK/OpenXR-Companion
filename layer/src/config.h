@@ -29,7 +29,7 @@ bool ParseInput(const std::string& s, InputId& out);
 std::string InputName(const InputId& i);
 int ParseCompName(const std::string& s); // "trigger", "primary", ... -> Comp or -1
 
-enum class ActType { None, Key, Sequence, XrInput, Wheel, Back, Close, Layer, Reload, Keyboard, Page, Adjust, Screen, Offsets, Mirror, Menu, Gamepad };
+enum class ActType { None, Key, Sequence, XrInput, Wheel, Back, Close, Layer, Reload, Keyboard, Page, Adjust, Screen, Offsets, Mirror, Menu, Gamepad, SteadyAim };
 
 // Text <-> enum tables for profile settings: { value, "text in the file" }.
 template <class E>
@@ -352,6 +352,7 @@ struct OffsetStyle {
     bool linkHands = true; // the left hand is the right hand mirrored
     bool aimSame = true;   // the aim pose (game lasers) gets the same offset as the grip (hands, guns)
     float smoothing = 0.f; // steady the game's hands against shaky hands (0 = off .. 1 = strongest)
+    float aimSteady = 0.5f; // how steady while a Steady aim action is on (0 .. 1 = strongest)
     HandOffset o[2][2];    // [hand 0 left, 1 right][0 grip, 1 aim] as stored
     // What actually applies, with linking and "aim same as grip" worked out.
     HandOffset Effective(int hand, int kind) const {

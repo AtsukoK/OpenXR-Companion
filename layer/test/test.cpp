@@ -2142,31 +2142,134 @@ int main(int argc, char** argv) {
         auto hand = [](float x) {
             return XrPosef{ { 0, 0, 0, 1 }, { x, 1.f, -0.3f } };
         };
+        const SteadyStrength half{ 0.5f, 0 };
         // 1) tracking lost with a junk (zero) position: passed through, never blended into the hand
-        SpaceSteady s;
+        HandSteady s;
         for (int i = 0; i < 50; i++)
-            s.Step(t += fr, hand(0.3f), ok, 0.5f);
+            s.Step(t += fr, hand(0.3f), ok, half);
         XrPosef junk{ { 0, 0, 0, 1 }, { 0, 0, 0 } };
-        XrPosef o = s.Step(t += fr, junk, lost, 0.5f);
+        XrPosef o = s.Step(t += fr, junk, lost, half);
         CHECK(o.position.x == 0.f && o.position.y == 0.f, "hand steadying: an untracked pose is passed through untouched");
-        o = s.Step(t += fr, hand(0.3f), ok, 0.5f);
+        o = s.Step(t += fr, hand(0.3f), ok, half);
         CHECK(std::fabs(o.position.x - 0.3f) < 1e-5f && std::fabs(o.position.y - 1.f) < 1e-5f,
               "hand steadying: after tracking returns the hand is right where it is (no stretch from the lost pose)");
         // 2) two reads per frame (now + predicted): the older time gets a steadied answer too, no raw/steadied flip
-        SpaceSteady a;
+        HandSteady a;
         float worst = 0.f;
         XrTime tt = 1000000000;
         for (int i = 0; i < 200; i++) {
             tt += fr;
             float xPred = 0.3f + 0.5f * (float)(tt * 1e-9); // hand moving 0.5 m/s
             float xNow = xPred - 0.5f * 0.02f;              // the same hand 20 ms earlier
-            XrPosef pr = a.Step(tt, hand(xPred), ok, 0.5f);
-            XrPosef nw = a.Step(tt - 20000000, hand(xNow), ok, 0.5f);
+            XrPosef pr = a.Step(tt, hand(xPred), ok, half);
+            XrPosef nw = a.Step(tt - 20000000, hand(xNow), ok, half);
             if (i > 50) worst = std::max(worst, std::fabs((pr.position.x - xPred) - (nw.position.x - xNow)));
         }
         char b[160];
         snprintf(b, sizeof b, "hand steadying: the earlier read gets the same steadying (difference %.2f mm)", worst * 1000);
         CHECK(worst < 0.002f, b);
+        // 3) a shaky hand aiming at something far away, read twice per frame (the second time with a newer prediction)
+        auto turned = [](float deg) {
+            float h = deg * 3.14159265f / 180.f * 0.5f;
+            return XrPosef{ { 0, std::sin(h), 0, std::cos(h) }, { 0.3f, 1.f, -0.3f } };
+        };
+        auto yawDeg = [](const XrPosef& p) { return 2.f * std::atan2(p.orientation.y, p.orientation.w) * 57.29578f; };
+        // the shake left (rms of the change from frame to frame, deg), as the game sees it on the second read
+        auto shakeLeft = [&](SteadyStrength st) {
+            HandSteady h;
+            XrTime at = 1000000000;
+            float prev = 0, sum = 0;
+            int n = 0;
+            for (int i = 0; i < 600; i++) {
+                at += 20000000; // 50 fps
+                float sec = i * 0.02f;
+                float shake = 0.12f * std::sin(6.2831853f * 8.6f * sec) + 0.08f * std::sin(6.2831853f * 5.3f * sec + 1);
+                float noise = 0.05f * std::sin(i * 12.9898f); // the two predictions differ a little
+                h.Step(at, turned(shake), ok, st);
+                float out = yawDeg(h.Step(at, turned(shake + noise), ok, st));
+                if (i > 100) {
+                    sum += (out - prev) * (out - prev);
+                    n++;
+                }
+                prev = out;
+            }
+            return std::sqrt(sum / n);
+        };
+        float rawShake = shakeLeft({ 0, 0 }), halfShake = shakeLeft(half), fullShake = shakeLeft({ 1.f, 0 }),
+              aimShake = shakeLeft({ 0.5f, 0.5f }), aimOnlyShake = shakeLeft({ 0, 0.5f });
+        snprintf(b, sizeof b, "hand steadying: shake per frame %.4f deg, at 0.5 %.4f, at 1 %.4f", rawShake, halfShake, fullShake);
+        CHECK(halfShake < rawShake / 4.f && fullShake < rawShake / 25.f, b);
+        snprintf(b, sizeof b, "steady aim: shake per frame %.5f deg (steadying off otherwise: %.5f)", aimShake, aimOnlyShake);
+        CHECK(aimShake < rawShake / 50.f && aimOnlyShake < rawShake / 50.f, b);
+        // 4) a quick 40 degree turn is followed, with steady aim too
+        for (float aim : { 0.f, 0.5f, 1.f }) {
+            HandSteady h;
+            XrTime at = 1000000000;
+            SteadyStrength st{ 0.5f, aim };
+            float out = 0;
+            for (int i = 0; i < 50; i++)
+                h.Step(at += 20000000, turned(0), ok, st);
+            for (int i = 0; i < 8; i++)
+                h.Step(at += 20000000, turned(5.f * (i + 1)), ok, st);
+            for (int i = 0; i < 25; i++)
+                out = yawDeg(h.Step(at += 20000000, turned(40), ok, st));
+            snprintf(b, sizeof b, "steady aim %.1f: 0.5 s after a quick 40 degree turn it is %.2f degrees behind", aim, 40 - out);
+            CHECK(std::fabs(40 - out) < 1.f, b);
+        }
+        // 5) switching steady aim on and off never makes the hand jump
+        {
+            HandSteady h;
+            XrTime at = 1000000000;
+            float prev = 0, biggest = 0;
+            for (int i = 0; i < 400; i++) {
+                bool aiming = i > 100 && i < 250;
+                float real = i > 150 ? std::min(1.f, (i - 150) * 0.02f) : 0.f; // a slow degree while aiming
+                float out = yawDeg(h.Step(at += 20000000, turned(real), ok, { 0.f, aiming ? 1.f : 0.f }));
+                biggest = std::max(biggest, std::fabs(out - prev));
+                prev = out;
+            }
+            snprintf(b, sizeof b, "steady aim: switched on and off, the biggest step is %.3f deg and it ends where the hand is", biggest);
+            CHECK(biggest < 0.2f && std::fabs(prev - 1.f) < 1e-3f, b);
+        }
+        // 6) a recentre (a jump no hand makes) is followed at once
+        {
+            HandSteady h;
+            XrTime at = 1000000000;
+            for (int i = 0; i < 50; i++)
+                h.Step(at += 20000000, hand(0.f), ok, { 1.f, 1.f });
+            XrPosef jumped = h.Step(at += 20000000, hand(1.f), ok, { 1.f, 1.f });
+            CHECK(jumped.position.x == 1.f, "steady aim: a recentre is followed at once");
+        }
+        // 7) the action: held with a button, switched from a wheel, off again when the button is let go or the profile reloads
+        {
+            auto q = ParseProfileText(R"({ "controller_offsets": { "aim_steady": 0.8 }, "bindings": [ { "name": "aim", "input": "left.trigger",
+                "gesture": "while_held", "block": "none", "action": { "type": "steady_aim" } } ] })",
+                                      err);
+            CHECK(q != nullptr && std::fabs(q->offsets.aimSteady - 0.8f) < 1e-5f, ("steady aim: the profile reads " + err).c_str());
+            Engine e;
+            e.SetProfile(q);
+            Frame f;
+            f.headValid = true;
+            f.head = XrPosef{ { 0, 0, 0, 1 }, { 0, 1.6f, 0 } };
+            auto frame = [&](float trigger) {
+                f.t += 0.011;
+                f.h[0].trig = trigger;
+                e.Update(f);
+            };
+            frame(0);
+            bool before = e.SteadyAimOn();
+            frame(1);
+            CHECK(!before && e.SteadyAimOn() && !e.Blocked(0, C_TRIGGER), "steady aim: on while the trigger is held, the game gets the trigger too");
+            frame(0);
+            CHECK(!e.SteadyAimOn(), "steady aim: off when the trigger is let go");
+            Action sw;
+            sw.type = ActType::SteadyAim;
+            sw.mode = ActMode::Toggle;
+            e.MenuRunAction(sw);
+            bool switched = e.SteadyAimOn();
+            e.MenuRunAction(sw);
+            CHECK(switched && !e.SteadyAimOn(), "steady aim: a wheel or panel button switches it on and off");
+        }
     }
     // ---------------- hand-placed positions are saved and read back
     {

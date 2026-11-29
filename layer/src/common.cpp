@@ -228,30 +228,3 @@ XrPosef PoseSmoother::Apply(const XrPosef& in, float dt, float strength) {
     s = { q, X(p) };
     return s;
 }
-
-XrPosef SpaceSteady::Step(XrTime t, const XrPosef& raw, uint64_t flags, float strength) {
-    const uint64_t need = XR_SPACE_LOCATION_ORIENTATION_VALID_BIT | XR_SPACE_LOCATION_POSITION_VALID_BIT |
-                          XR_SPACE_LOCATION_ORIENTATION_TRACKED_BIT | XR_SPACE_LOCATION_POSITION_TRACKED_BIT;
-    if ((flags & need) != need || strength <= 0.001f) {
-        Reset();
-        return raw;
-    }
-    const Rec* use = nullptr;
-    if (t > last) { // a newer time: one filter step
-        float dt = last ? (float)((t - last) * 1e-9) : 0.f;
-        XrPosef out = f.Apply(raw, dt, strength);
-        last = t;
-        Rec& r = hist[next];
-        next = (next + 1) % 16;
-        r.t = t;
-        r.dq = QMul(out.orientation, QInv(raw.orientation));
-        r.dp = X(V(out.position) - V(raw.position));
-        return out;
-    }
-    for (auto& h : hist) { // the same or an older time: the correction recorded nearest to it
-        if (!h.t) continue;
-        if (!use || (h.t > t ? h.t - t : t - h.t) < (use->t > t ? use->t - t : t - use->t)) use = &h;
-    }
-    if (!use) return raw;
-    return { QMul(use->dq, raw.orientation), X(V(raw.position) + V(use->dp)) };
-}

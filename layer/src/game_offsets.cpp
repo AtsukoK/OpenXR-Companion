@@ -67,7 +67,9 @@ void GameHandOffsets::Apply(XrSpace space, XrSpace base, XrTime t, XrSpaceLocati
 
     bool offsetSpace = isHand && set_.has[located->second.hand][(int)located->second.kind];
     bool offsetBase = baseIsHand && set_.has[baseSpace->second.hand][(int)baseSpace->second.kind];
-    bool steady = handInWorld && set_.steadying > 0.001f;
+    // A hand that was steadied keeps going through its filter: steady aim fades out there, and it restarts when off.
+    bool hadSteadier = handInWorld && steadiers_.count({ (uint64_t)space, (uint64_t)base }) > 0;
+    bool steady = handInWorld && (set_.steadying.Any() || hadSteadier);
     if (!offsetSpace && !offsetBase && !steady) return;
 
     XrPosef p = pose;
@@ -84,7 +86,7 @@ void GameHandOffsets::Apply(XrSpace space, XrSpace base, XrTime t, XrSpaceLocati
     }
     if (offsetBase) p = PMul(PInv(set_.pose[baseSpace->second.hand][(int)baseSpace->second.kind]), p);
     if (steady) {
-        SpaceSteady& st = steadiers_[{ (uint64_t)space, (uint64_t)base }];
+        HandSteady& st = steadiers_[{ (uint64_t)space, (uint64_t)base }];
         p = st.Step(t, p, flags, set_.steadying); // untracked poses pass through and restart the filter
     }
     if (handInWorld) log_.Moved(located->second.hand, (int)located->second.kind, pose, p);

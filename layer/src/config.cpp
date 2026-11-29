@@ -170,6 +170,8 @@ static Action ParseAction(const json& j, const std::string& ctx) {
         a.type = ActType::Menu;
     else if (t == "gamepad" || t == "pad")
         a.type = ActType::Gamepad;
+    else if (t == "steady_aim")
+        a.type = ActType::SteadyAim;
     else if (t == "none" || t.empty())
         a.type = ActType::None;
     else
@@ -208,6 +210,11 @@ static Action ParseAction(const json& j, const std::string& ctx) {
         if (a.mode != ActMode::Panel && a.mode != ActMode::Enable && a.mode != ActMode::On && a.mode != ActMode::Off &&
             a.mode != ActMode::Grab && a.mode != ActMode::Reset)
             throw std::runtime_error(ctx + ": controller_offsets mode must be panel, enable, on, off, grab or reset");
+    }
+    if (a.type == ActType::SteadyAim) {
+        if (a.mode == ActMode::Tap) a.mode = ActMode::Hold;
+        if (a.mode != ActMode::Hold && a.mode != ActMode::Toggle && a.mode != ActMode::On && a.mode != ActMode::Off)
+            throw std::runtime_error(ctx + ": steady_aim mode must be hold, toggle, on or off");
     }
     if (a.type == ActType::Layer && a.mode == ActMode::Tap) a.mode = ActMode::Toggle;
     if (j.contains("target")) {
@@ -326,6 +333,8 @@ static void ParseControllerOffsets(const json& k, OffsetStyle& O) {
     Get(k, "aim_same_as_grip", O.aimSame);
     Get(k, "smoothing", O.smoothing);
     O.smoothing = std::clamp(O.smoothing, 0.f, 1.f);
+    Get(k, "aim_steady", O.aimSteady);
+    O.aimSteady = std::clamp(O.aimSteady, 0.f, 1.f);
     const char* hn[2] = { "left", "right" };
     const char* kn[2] = { "grip", "aim" };
     for (int h = 0; h < 2; h++) {
@@ -916,6 +925,7 @@ bool SaveOffsets(const Profile& p, std::string& err) {
         k["link_hands"] = O.linkHands;
         k["aim_same_as_grip"] = O.aimSame;
         k["smoothing"] = r2(O.smoothing);
+        k["aim_steady"] = r2(O.aimSteady);
         const char* hn[2] = { "left", "right" };
         const char* kn[2] = { "grip", "aim" };
         for (int h = 0; h < 2; h++)
@@ -944,7 +954,8 @@ static json ActionJson(const Action& a, const json& original) {
         { ActType::Close, "close" },       { ActType::Layer, "layer" },     { ActType::Reload, "reload" },
         { ActType::Keyboard, "keyboard" }, { ActType::Page, "page" },       { ActType::Adjust, "adjust" },
         { ActType::Screen, "screen" },     { ActType::Offsets, "controller_offsets" },
-        { ActType::Mirror, "headset_mirror" }, { ActType::Menu, "settings_menu" }, { ActType::Gamepad, "gamepad" } };
+        { ActType::Mirror, "headset_mirror" }, { ActType::Menu, "settings_menu" }, { ActType::Gamepad, "gamepad" },
+        { ActType::SteadyAim, "steady_aim" } };
     json o = original.is_object() ? original : json::object();
     Action was;
     try {
@@ -983,6 +994,7 @@ static json ActionJson(const Action& a, const json& original) {
     case ActType::Screen:
     case ActType::Mirror:
     case ActType::Offsets:
+    case ActType::SteadyAim:
         o["mode"] = ActModeKey(a.mode);
         if (a.type == ActType::Screen) {
             if (a.place)

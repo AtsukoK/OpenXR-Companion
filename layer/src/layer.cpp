@@ -569,7 +569,8 @@ static void SendHaptics() {
 static void PushHandOffsets() {
     GameHandOffsets::Settings hs;
     hs.on = gEng.Active() && gEng.offs.enabled;
-    hs.steadying = hs.on ? gEng.offs.smoothing : 0.f;
+    if (hs.on) hs.steadying.always = gEng.offs.smoothing;
+    if (hs.on && gEng.SteadyAimOn()) hs.steadying.longRange = std::max(gEng.offs.aimSteady, 0.01f);
     for (int h = 0; h < 2; h++)
         for (int k = 0; k < 2; k++)
             hs.has[h][k] = hs.on && gEng.OffsetPose(h, k, hs.pose[h][k]);

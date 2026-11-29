@@ -71,6 +71,8 @@ void Engine::Reset() {
     padToggles.clear();
     padHolds.clear();
     padPulses.clear();
+    steadyAimSwitched = false;
+    steadyAimHolds.clear();
     toggledModes.clear();
     layers.clear();
     for (auto& b : bs)
@@ -97,6 +99,8 @@ bool Engine::IsOn(const Action& a) const {
         return a.mode != ActMode::Off && mirrorOn;
     case ActType::Offsets:
         return (a.mode == ActMode::Panel && offView.open) || ((a.mode == ActMode::Enable || a.mode == ActMode::On) && offs.enabled);
+    case ActType::SteadyAim:
+        return a.mode != ActMode::Off && SteadyAimOn();
     case ActType::Menu:
         return menuView.open;
     default:
@@ -422,6 +426,8 @@ bool Engine::RunAction(const Action& a, int hand, int bi, bool fromWheel) {
     case ActType::Offsets:
         OffsetsAction(a);
         return false;
+    case ActType::SteadyAim:
+        return SteadyAimAction(a, fromWheel ? -1 : bi);
     case ActType::Mirror:
         mirrorAsk = a.mode == ActMode::On ? MirrorRequest::On : a.mode == ActMode::Off ? MirrorRequest::Off : MirrorRequest::Toggle;
         return false;
@@ -446,6 +452,19 @@ bool Engine::RunAction(const Action& a, int hand, int bi, bool fromWheel) {
     }
 }
 
+// Held: on while the controller button is. A wheel item, a tap or a double-tap has nothing to hold, so it switches.
+bool Engine::SteadyAimAction(const Action& a, int bi) {
+    bool canHold = bi >= 0 && prof->bindings[bi].gesture != Gesture::Tap && prof->bindings[bi].gesture != Gesture::DoubleTap;
+    if (a.mode == ActMode::Hold && canHold) {
+        steadyAimHolds.insert(bi); // no message or buzz: either would disturb the shot
+        return true;
+    }
+    steadyAimSwitched = a.mode == ActMode::On ? true : a.mode == ActMode::Off ? false : !steadyAimSwitched;
+    Log("steady aim %s", steadyAimSwitched ? "on" : "off");
+    Toast(!steadyAimSwitched ? "Steady aim off" : offs.enabled ? "Steady aim ON" : "Steady aim needs controller offsets turned on", 1.5);
+    return false;
+}
+
 void Engine::EndAction(const Action& a, int bi) {
     switch (a.type) {
     case ActType::Key: {
@@ -463,6 +482,9 @@ void Engine::EndAction(const Action& a, int bi) {
         break;
     case ActType::Gamepad:
         padHolds.erase(bi);
+        break;
+    case ActType::SteadyAim:
+        steadyAimHolds.erase(bi);
         break;
     case ActType::Layer:
         SetLayer(a.layer, false);

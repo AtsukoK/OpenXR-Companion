@@ -69,6 +69,8 @@ std::string ItemWords(Engine& e, const Action& a, const ItemListRef& ref) {
         return "Headset mirror";
     case ActType::Offsets:
         return "Controller offsets";
+    case ActType::SteadyAim:
+        return "Steady aim (long shots)";
     case ActType::Adjust:
         return "Adjust mode (place things)";
     case ActType::Reload:
@@ -570,6 +572,7 @@ MenuPage ItemAction(Engine& e, InGameMenu& m, const ItemListRef& ref, int index)
     simple("This settings menu", "", ActType::Menu, ActMode::Tap, "Settings");
     simple("Headset mirror (on / off)", "The window on the desktop showing your view", ActType::Mirror, ActMode::Toggle, "Mirror");
     simple("Controller offsets panel", "", ActType::Offsets, ActMode::Panel, "Offsets");
+    simple("Steady aim (long shots) on / off", "Extra steady hands", ActType::SteadyAim, ActMode::Toggle, "Steady aim");
     simple("Adjust mode", "Grab wheels, panels and the keyboard to place them", ActType::Adjust, ActMode::Toggle, "Adjust");
     p.rows.push_back(MenuRow::Heading(ref.wrist ? "On the panel" : "On the wheel"));
     simple("Back", ref.wrist ? "To the page before" : "To the wheel before (on a sub-wheel)", ActType::Back, ActMode::Tap, "Back");
@@ -875,6 +878,11 @@ MenuPage MoreSettings(Engine& e, InGameMenu& m) {
                                      [edit](bool on) { edit([on](Profile& x) { x.pointer.finger = on; }); }));
     p.rows.push_back(MenuRow::Toggle("Short laser while a panel shows", "", [pr] { return pr->pointer.guide; },
                                      [edit](bool on) { edit([on](Profile& x) { x.pointer.guide = on; }); }));
+    p.rows.push_back(MenuRow::Heading("Game hands"));
+    p.rows.push_back(Percent("Steady the game's hands", "All the time: hands and guns, for shaky hands", [&e] { return e.offs.smoothing; },
+                             [&e](float v) { e.offs.smoothing = v; e.OffsetsChanged(); }, 0, 1, 0.1f, "off"));
+    p.rows.push_back(Percent("Steady aim strength", "While a Steady aim button is on (an action you give a button)",
+                             [&e] { return e.offs.aimSteady; }, [&e](float v) { e.offs.aimSteady = v; e.OffsetsChanged(); }, 0, 1, 0.1f));
     p.rows.push_back(MenuRow::Heading("Feedback"));
     p.rows.push_back(MenuRow::Toggle("Vibration", "A small buzz on hover and press", [pr] { return pr->haptics; },
                                      [edit](bool on) { edit([on](Profile& x) { x.haptics = on; }); }));

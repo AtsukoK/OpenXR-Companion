@@ -94,6 +94,8 @@ static std::string ActionWords(const Action& a) {
         return "Desktop screen";
     case ActType::Offsets:
         return "Controller offsets";
+    case ActType::SteadyAim:
+        return "Steady aim" + mode;
     case ActType::Mirror:
         return "Headset mirror";
     default:
@@ -509,6 +511,7 @@ MenuPage WhatHappens(Engine& e, InGameMenu& m, int index, bool tap) {
             if (index >= (int)list.size()) return;
             Binding& x = list[index];
             Slot(x, tap) = a;
+            if (!tap && a.type == ActType::SteadyAim) x.block = BindingBlock::None; // the game keeps its aim button
             if (!tap && !name.empty()) x.name = InputWords(x.chord.back()) + ": " + name;
         });
         m.Changed();
@@ -576,6 +579,8 @@ MenuPage WhatHappens(Engine& e, InGameMenu& m, int index, bool tap) {
     simple("This settings menu", "", ActType::Menu, ActMode::Tap, "settings menu");
     simple("Headset mirror (on / off)", "The window on the desktop showing your view", ActType::Mirror, ActMode::Toggle, "headset mirror");
     simple("Controller offsets panel", "Fix hand / gun aim", ActType::Offsets, ActMode::Panel, "controller offsets");
+    simple("Steady aim (long shots)", tap ? "Extra steady hands on / off" : "Extra steady hands while held; the game gets the button too",
+           ActType::SteadyAim, tap ? ActMode::Toggle : ActMode::Hold, "steady aim");
     simple("Adjust mode", "Grab wheels, panels and the keyboard to place them", ActType::Adjust, ActMode::Toggle, "adjust mode");
     simple("Reload the profile", "", ActType::Reload, ActMode::Tap, "reload profile");
     p.rows.push_back(MenuRow::Heading("Turn a mode on / off"));

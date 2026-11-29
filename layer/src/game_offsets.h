@@ -8,6 +8,7 @@
 //
 // Thread safe: the game may locate from its render thread while the layer updates the offsets.
 #include "common.h"
+#include "hand_steady.h"
 #include "tracking_log.h"
 #include <map>
 #include <unordered_map>
@@ -24,7 +25,7 @@ public:
         bool on = false;
         bool has[2][2]{};     // [hand][kind]: an offset to apply
         XrPosef pose[2][2]{}; // [hand][kind]: the offset, in the space's own frame
-        float steadying = 0;  // 0 = off
+        SteadyStrength steadying;
     };
     void SetSettings(const Settings& s);
 
@@ -46,6 +47,6 @@ private:
     std::mutex mx_;
     Settings set_;
     std::unordered_map<uint64_t, HandSpace> spaces_;
-    std::map<SpacePair, SpaceSteady> steadiers_; // one filter per (space, base) the game asks for
+    std::map<SpacePair, HandSteady> steadiers_; // one filter per (space, base) the game asks for
     TrackingLog log_;
 };

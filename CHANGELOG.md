@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Steady aim** (optional): extra steady hands and guns for scopes and long shots. A new action for any button, touch, combo, wheel item or panel button, held or on / off. Settings > Controller offsets has its strength and adds it to a button in one click; the game still gets that button, so it can share the one you aim or hold your breath with. The in-headset menu has both strengths under More settings.
+
+### Improved
+- **Steady the game's hands**: much less shake left at the same setting, with no more lag. Games that read each hand twice per frame (most Unity games) got the second, newer pose with its shake still in it; every pose is steadied now. Back and forth shake no longer counts as moving, and tremor is filtered twice as steeply.
+
 ## v0.3.2 (2026-11-26)
 
 ### New

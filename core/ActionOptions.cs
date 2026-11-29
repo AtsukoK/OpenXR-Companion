@@ -21,6 +21,7 @@ public static class ActionOptions
         (ActionType.SettingsMenu, new("Open", "Settings menu", "Change bindings and sticks inside the headset.", null)),
         (ActionType.Adjust, new("Set up", "Move panels and wheels", "Grab wrist panels and wheels and put them where you like.", null)),
         (ActionType.ControllerOffsets, new("Set up", "Fix hand / gun aim", "Opens the controller offsets, for games whose hands point wrong.", null)),
+        (ActionType.SteadyAim, new("Aim", "Steady aim", "Extra steady hands and guns while it is on.", "scopes and long shots, on the same button as holding your breath.")),
         (ActionType.HeadsetMirror, new("Set up", "Headset view on the desktop", "A window on the monitor showing what the headset shows.", "streaming or showing someone.")),
         (ActionType.Reload, new("Set up", "Reload profile", "Loads the profile again after you saved changes.", null)),
         (ActionType.Layer, new("Modes", "Turn a mode on / off", "A mode changes what some buttons do while it's on (previously called layers).", "Combat mode: Y presses K.")),

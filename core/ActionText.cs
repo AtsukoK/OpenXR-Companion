@@ -17,6 +17,7 @@ public static class ActionText
             "keyboard" => "Opens the VR keyboard",
             "adjust" => "Adjust mode on/off: grip to move, stick to resize",
             "headset_mirror" => a.Mode switch { "on" => "Turns the headset mirror window on", "off" => "Turns the headset mirror window off", _ => "Headset mirror window on / off" },
+            "steady_aim" => a.Mode switch { "on" => "Turns steady aim on", "off" => "Turns steady aim off", "toggle" => "Steady aim on / off", _ => "Steady aim while held" },
             "settings_menu" => "Opens the in-game settings menu",
             "controller_offsets" => a.Mode switch
             {

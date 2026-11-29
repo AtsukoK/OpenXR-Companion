@@ -1,3 +1,10 @@
+# RESUME HERE (2026-11-29): branch steady-aim (local, not pushed), built into G:/Claude/OpenXR Companion Testing, untested in headset
+Why: scoped guns still shook. Tarkov log: two reads per frame for the same time; the second got an old correction on a raw
+pose, so its shake passed through whatever the strength. New filter layer/src/hand_steady.* (replaces SpaceSteady): same-time
+reads redo the step, older times come from the answers given, two stages, signed speed opens it. Tuning constants at its top.
+New action steady_aim (hold/toggle/on/off), controller_offsets.aim_steady (0.5). Editor: Settings > Controller offsets.
+An older layer refuses a profile with a steady_aim action. Test list: Testing/"TESTING NOTES 2026-11-29 steady aim.md".
+
 # RELEASED v0.3.2 as Latest (2026-11-26): modes, attention checks, single tap, own game action, grab rings, wrist view step.
 origin/main cec92b8+, tag v0.3.2, update test from v0.3.1 ok. Fixes go out as v0.3.3.
 

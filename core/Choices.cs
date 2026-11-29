@@ -24,6 +24,7 @@ public static class ActionType
     public const string ControllerOffsets = "controller_offsets";
     public const string SettingsMenu = "settings_menu";
     public const string HeadsetMirror = "headset_mirror";
+    public const string SteadyAim = "steady_aim";
     public const string None = "none";
     public const string Page = "page";
 }
@@ -105,6 +106,7 @@ public static class Choices
         new(ActionType.Reload, "Reload this profile"), new(ActionType.Adjust, "Adjust positions: move wheels and wrist panels by hand"),
         new(ActionType.Screen, "Mirror a monitor: show / hide it, switch monitor, frame rate or place"),
         new(ActionType.ControllerOffsets, "Controller offsets: fix how the game's hands and guns point"),
+        new(ActionType.SteadyAim, "Steady aim: extra steady hands for scopes and long shots"),
         new(ActionType.SettingsMenu, "In-game settings menu: change bindings and sticks in the headset"),
         new(ActionType.HeadsetMirror, "Headset mirror: a desktop window showing what the headset shows"), new(ActionType.None, "Do nothing"),
     };
@@ -124,6 +126,8 @@ public static class Choices
         new("grab", "Grab to set: hold grip, turn the controller to where it feels right, let go"),
         new("reset", "Reset every offset to 0"),
     };
+    // Steady aim on a controller button; a wheel item or panel button has nothing to hold (no "hold" there).
+    public static readonly Choice[] SteadyModes = { new("hold", "Only while held"), new("toggle", "Press: on / off"), new("on", "Turn it on"), new("off", "Turn it off") };
     public static readonly Choice[] MirrorModes = { new("toggle", "Turn it on / off"), new("on", "Turn it on"), new("off", "Turn it off") };
     public static readonly Choice[] ScreenPlaces =
     {

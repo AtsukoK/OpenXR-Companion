@@ -255,7 +255,7 @@ Everything can be set in the editor; this is for people who prefer the files. Th
 - **Inputs** are written `hand.part[.feature]`: `a` `b` / `x` `y` (also `primary` / `secondary`), `trigger`, `grip`, `thumbstick` (`.up` `.down` `.left` `.right`), `thumbrest`, `menu`; add `.touch` for touch.
 - **Chords:** `left.grip+right.b` = hold left grip, then press B.
 - **Gestures:** `press`, `tap`, `hold` (after `hold_ms`), `double_tap`, `while_held`, `double_tap_hold`.
-- **Actions:** `key` (`keys`, `mode` tap/toggle), `sequence` (`steps`), `xr_input` (`target`), `wheel`, `back`, `close`, `layer`, `reload`, `page`, `keyboard`, `adjust`, `screen`, `controller_offsets`, `headset_mirror`, `settings_menu`.
+- **Actions:** `key` (`keys`, `mode` tap/toggle), `sequence` (`steps`), `xr_input` (`target`), `wheel`, `back`, `close`, `layer`, `reload`, `page`, `keyboard`, `adjust`, `screen`, `controller_offsets`, `steady_aim` (`mode` hold/toggle/on/off), `headset_mirror`, `settings_menu`.
 - **Sticks:** `"sticks": { "right": { "inner_deadzone": 0.1, "outer_deadzone": 0, "direction_angle": 25, "ignore_outside": true, "ignore_center": 0.3 } }`. All 0 / false (off) when left out.
 - **Layers, blocking, confirm modes and placement** work as described in the [v0.2.13 reference](docs/README-v0.2.13-winforms.md#profile-reference-for-editing-the-json-by-hand).
 
