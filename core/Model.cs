@@ -270,6 +270,8 @@ public class WristModel
     [Browsable(false)][JsonPropertyName("side_m")] public float Side { get; set; }
     [JsonPropertyName("rotate_deg")] public float RotateDeg { get; set; }
     [JsonPropertyName("columns")] public int Columns { get; set; } = 3;
+    // "always": shown unless seen from behind; null / "look": only when the arm is turned and looked at
+    [JsonPropertyName("show"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Show { get; set; }
     [JsonPropertyName("facing_deg")] public float FacingDeg { get; set; } = 35f;
     [JsonPropertyName("gaze_deg")] public float GazeDeg { get; set; } = 20f;
     [JsonPropertyName("show_ms")] public int ShowMs { get; set; } = 250;

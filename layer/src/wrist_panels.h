@@ -20,6 +20,10 @@ private:
 
     // Steps of Update, in order. Each returns false when Update should stop for this frame.
     void Hide(int h);
+    bool UpdateAlwaysVisible(int h, bool fromFront, bool forced);          // show / hide by side only
+    void Show(int h);
+    bool IsPointedAt(int h, const XrPosef& pose, const Vec3& normal) const;
+    bool UpdatePointedAt(int h, const XrPosef& pose, const Vec3& normal); // false: the other hand is not near it
     bool UpdateVisibility(int h, const XrPosef& pose, const Vec3& normal); // show / hide on look
     void SyncView(int h, const XrPosef& pose);                            // page, flash, on-states into the view
     bool UpdateGrab(int h, XrPosef& pose);                                // adjust mode: true while held
@@ -31,7 +35,7 @@ private:
 
     struct Run {
         std::vector<const Wheel*> stack;
-        double condSince = -1, lostSince = -1, pressFlashUntil = 0, shownAt = 0;
+        double condSince = -1, lostSince = -1, pressFlashUntil = 0, shownAt = 0, pointedSince = 0;
         float prevDepth = 1.f;
         bool pokeArmed = true;
         bool closedByItem = false;

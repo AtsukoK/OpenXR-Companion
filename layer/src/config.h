@@ -99,6 +99,10 @@ inline constexpr EnumName<PressMethod> kPressMethodNames[] = { { PressMethod::Po
                                                                { PressMethod::Point, "point" },
                                                                { PressMethod::Both, "both" } };
 
+// When a wrist panel shows: by looking at the turned arm, or all the time except when seen from behind.
+enum class WristShow { Look, Always };
+inline constexpr EnumName<WristShow> kWristShowNames[] = { { WristShow::Look, "look" }, { WristShow::Always, "always" } };
+
 // When the controller's aim ray is corrected (Quest Touch controllers start it too high).
 enum class LaserCorrection { Auto, Always, Off };
 inline constexpr EnumName<LaserCorrection> kLaserCorrectionNames[] = { { LaserCorrection::Auto, "auto" },
@@ -296,6 +300,7 @@ struct WristStyle {
     float side = 0.f;                // sideways across the forearm (set by adjust mode)
     float rotateDeg = 0.f;           // text_up = custom: turn of the text from along_arm, degrees
     int columns = 3;
+    WristShow show = WristShow::Look; // the angles and times below are only for Look
     float facingDeg = 35.f; // how squarely the panel must face the eyes
     float gazeDeg = 20.f;   // how close to the centre of view it must be
     int showMs = 250, hideMs = 350;

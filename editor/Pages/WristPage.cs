@@ -163,7 +163,7 @@ public class WristPage : UserControl
         if (!wp.Pages.ContainsKey(wp.Start ?? ""))
             pageChoices.Add(new Choice(wp.Start ?? "", (wp.Start ?? "") + "  (missing: add a page with this name)"));
         f.AddRow("", Check($"Show buttons on my {armName} forearm", () => wp.Enabled, v => wp.Enabled = v),
-            $"Appears only when you turn the {armName} forearm toward your eyes AND look at it. Your {otherHand} hand presses the buttons.");
+            $"Your {otherHand} hand presses the buttons. When the panel appears is set below, under When it shows.");
         Control lFirst = null;
         f.AddRow("", Check($"Mirror the {otherHand} panel (same pages and buttons)", () => wp.Mirror, v =>
         {
@@ -206,12 +206,26 @@ public class WristPage : UserControl
     Form ShowSettings()
     {
         var f = new Form { LabelWidth = 200 };
+        var lookRows = new List<Control>();
+        void ShowLookRows(bool on)
+        {
+            foreach (var row in lookRows)
+                Form.Show(row, on);
+        }
+        f.AddRow("Show the panel", Pick(new Choice[] { new("look", "When I turn my arm and look at it"), new("always", "Always (hidden from behind)") },
+            () => wp.Show == "always" ? "always" : "look", v =>
+            {
+                wp.Show = v == "always" ? v : null;
+                ShowLookRows(v != "always");
+            }),
+            "Always: the panel stays on your arm and only hides when you see it from behind, like the screen mirror. The laser and fingertip show only while your other hand points at or near it.");
         var cones = new ConesView { GazeDeg = wp.GazeDeg, FacingDeg = wp.FacingDeg };
-        f.AddRow("Must look within (deg)", Num(5, 60, 1, 0, () => wp.GazeDeg, v => { wp.GazeDeg = v; cones.GazeDeg = v; }), "How close to the centre of your view the panel must be.");
-        f.AddRow("Arm must face me within (deg)", Num(5, 80, 1, 0, () => wp.FacingDeg, v => { wp.FacingDeg = v; cones.FacingDeg = v; }), "Smaller = you must turn the arm more deliberately.");
-        f.AddRow("", cones);
-        f.AddRow("Show after looking (ms)", Int(0, 2000, 50, () => wp.ShowMs, v => wp.ShowMs = v));
-        f.AddRow("Hide after looking away (ms)", Int(0, 3000, 50, () => wp.HideMs, v => wp.HideMs = v));
+        lookRows.Add(f.AddRow("Must look within (deg)", Num(5, 60, 1, 0, () => wp.GazeDeg, v => { wp.GazeDeg = v; cones.GazeDeg = v; }), "How close to the centre of your view the panel must be."));
+        lookRows.Add(f.AddRow("Arm must face me within (deg)", Num(5, 80, 1, 0, () => wp.FacingDeg, v => { wp.FacingDeg = v; cones.FacingDeg = v; }), "Smaller = you must turn the arm more deliberately."));
+        lookRows.Add(f.AddRow("", cones));
+        lookRows.Add(f.AddRow("Show after looking (ms)", Int(0, 2000, 50, () => wp.ShowMs, v => wp.ShowMs = v)));
+        lookRows.Add(f.AddRow("Hide after looking away (ms)", Int(0, 3000, 50, () => wp.HideMs, v => wp.HideMs = v)));
+        ShowLookRows(wp.Show != "always");
         return f;
     }
 

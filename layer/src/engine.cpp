@@ -753,7 +753,7 @@ void Engine::UpdatePointers() {
         if (menuView.open && !kb.visible) test(menuView.pose, menuView.w / 2, menuView.h / 2);
         int panel = 1 - h; // a hand points at the panel on the other arm
         const WristView& wv = wrist[panel];
-        bool wristUp = wv.visible && grab.target != WristGrab(panel);
+        bool wristUp = wv.visible && wv.pointedAt && grab.target != WristGrab(panel);
         float dPanel = wristUp ? Len(V(wv.pose.position) - o) : 1e9f;
         // The laser stays until the fingertip is close enough to take over (no gap where neither shows).
         bool pokeTookOver = wv.cursor && wv.touchDepth < WristView::kPokeTakeoverM;

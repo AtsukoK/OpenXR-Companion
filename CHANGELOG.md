@@ -9,6 +9,8 @@
 - **Show my presses**: a strip above the wrist panels with your last presses (controller bindings, panel buttons, wheel items) and the key the game was sent; held ones stay lit, toggles say ON / off.
   - Both can start on (Settings > Show my bindings, also in the in-headset menu) and both are actions for any button, wheel item or panel button, switched or held. Off by default.
 
+- **Wrist panels can always show** (per arm, off by default): the panel stays on your arm and only hides when you see it from behind, like the screen mirror. The laser and fingertip show, and buttons answer, only while your other hand points at or near it. A trigger you're already holding stays with the game. It keeps its page when you turn the arm over and back. Wrist panels > Panel settings > When it shows, or in the in-headset menu.
+
 ### Improved
 - **Steady the game's hands**: much less shake left at the same setting, with no more lag. Games that read each hand twice per frame (most Unity games) got the second, newer pose with its shake still in it; every pose is steadied now. Back and forth shake no longer counts as moving, and tremor is filtered twice as steeply.
 

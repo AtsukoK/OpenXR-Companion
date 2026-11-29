@@ -551,6 +551,9 @@ static void ParseWrist(const json& w, WristStyle& W, const std::string& tag, con
     Get(w, "lift_m", W.lift);
     Get(w, "side_m", W.side);
     Get(w, "columns", W.columns);
+    std::string show;
+    Get(w, "show", show);
+    ParseEnum(kWristShowNames, Lower(show), W.show); // unknown: only when looked at, as before
     Get(w, "facing_deg", W.facingDeg);
     Get(w, "gaze_deg", W.gazeDeg);
     Get(w, "show_ms", W.showMs);
@@ -1152,6 +1155,7 @@ bool SaveMenuEdits(Profile& p, std::string& err) {
             w["size_m"] = std::round(W.size * 1000.f) / 1000.f;
             w["face"] = EnumKey(kArmSideNames, W.face);
             w["press"] = EnumKey(kPressMethodNames, W.press);
+            w["show"] = EnumKey(kWristShowNames, W.show);
             w["facing_deg"] = std::round(W.facingDeg);
             w["gaze_deg"] = std::round(W.gazeDeg);
             w["show_ms"] = W.showMs;

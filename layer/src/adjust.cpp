@@ -55,6 +55,9 @@ void Engine::SetupShow() {
             char buf[220];
             if (!wristAngleValid[h])
                 snprintf(buf, sizeof buf, "%s: not tracked", h ? "Right" : "Left");
+            else if (W.show == WristShow::Always)
+                snprintf(buf, sizeof buf, "%s: %s   (set to always show)", h ? "Right" : "Left",
+                         wristWouldShow[h] ? "\xE2\x9C\x93 shows" : "hidden: seen from behind");
             else
                 snprintf(buf, sizeof buf, "%s: %s   turned %.0f\xC2\xB0 (up to %.0f\xC2\xB0)   looked at %.0f\xC2\xB0 (up to %.0f\xC2\xB0)",
                          h ? "Right" : "Left",
@@ -168,7 +171,7 @@ void Engine::UpdateSetup() {
         if (click) {
             int best = -1;
             for (int h = 0; h < 2; h++)
-                if (prof->wrist[h].enabled && wristAngleValid[h] && (best < 0 || wristGazeNow[h] < wristGazeNow[best])) best = h;
+                if (prof->wrist[h].enabled && prof->wrist[h].show == WristShow::Look && wristAngleValid[h] && (best < 0 || wristGazeNow[h] < wristGazeNow[best])) best = h;
             if (best >= 0) {
                 WristStyle& W = prof->wrist[best];
                 auto up5 = [](float v) { return std::ceil(v / 5.f) * 5.f; };

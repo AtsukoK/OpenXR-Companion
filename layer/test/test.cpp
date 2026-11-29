@@ -875,6 +875,82 @@ int main(int argc, char** argv) {
         step(50);
         CHECK(!e.wrist[0].visible, "arm turned the other way keeps it hidden");
 
+        // Always shown: whatever you look at, hidden only from behind; the other hand's laser and fingertip only near it.
+        {
+            p->wrist[0].show = WristShow::Always;
+            e.SetProfile(p);
+            step(2);
+            CHECK(!e.wrist[0].visible, "always: hidden from behind");
+            const XrQuaternionf frontQ{ 0, -0.70710678f, 0, 0.70710678f };
+            const XrQuaternionf awayQ{ 0, 0.70710678f, 0, 0.70710678f };
+            f.h[0].gripPose.orientation = frontQ;
+            f.head.orientation = { 0, 0.5f, 0, 0.8660254f }; // looking 60 degrees past it
+            step(2);
+            CHECK(e.wrist[0].visible, "always: shown at once, also when not looked at");
+            f.head.orientation = { 0, 0, 0, 1 };
+            f.h[1].aimPose = XrPosef{ { 0, 0, 0, 1 }, { 0.3f, 1.2f, -0.3f } }; // near the arm, pointing past it
+            step(5);
+            CHECK(!e.wrist[0].pointedAt && !e.pointer[1].on && !e.pointer[1].finger,
+                  "always: no laser or fingertip while pointing elsewhere");
+            auto pointAt = [&](float u, float v) {
+                Vec3 l{ (u - 0.5f) * p->wrist[0].size, (0.5f - v) * p->wrist[0].size, 0.3f };
+                f.h[1].aimPose.orientation = e.wrist[0].pose.orientation;
+                f.h[1].aimPose.position = X(V(e.wrist[0].pose.position) + Rotate(e.wrist[0].pose.orientation, l));
+            };
+            auto middle = [&](int i) { pointAt(cells[i].x + cells[i].w / 2, cells[i].y + cells[i].h / 2); };
+            f.h[1].trig = 1.f; // firing while the hand sweeps past
+            step(2);
+            middle(2);
+            step(30);
+            CHECK(e.wrist[0].hover < 0 && !e.Blocked(1, C_TRIGGER), "always: a trigger held from before stays with the game");
+            f.h[1].trig = 0.f;
+            step(30);
+            CHECK(e.wrist[0].pointedAt && e.pointer[1].on && e.pointer[1].finger && e.wrist[0].hover == 2 && e.Blocked(1, C_TRIGGER),
+                  "always: pointing at it shows the laser and fingertip, and it answers");
+            pointAt(1.2f, 0.5f);
+            step(3);
+            CHECK(e.wrist[0].pointedAt && e.wrist[0].hover < 0 && e.pointer[1].on, "always: just beside the panel the laser still shows");
+            pointAt(2.5f, 0.5f);
+            step(3);
+            CHECK(!e.wrist[0].pointedAt && !e.pointer[1].on && !e.Blocked(1, C_TRIGGER), "always: further away it is gone");
+            // the second page stays when the arm is turned over and back
+            for (int i = 0; i < (int)e.wrist[0].wheel->items.size(); i++) {
+                if (e.wrist[0].wheel->items[i].action.type != ActType::Page) continue;
+                middle(i);
+                break;
+            }
+            step(30);
+            f.h[1].trig = 1.f;
+            step(3);
+            f.h[1].trig = 0.f;
+            step(3);
+            CHECK(e.wrist[0].wheel->name == "second", "always: the trigger presses a button");
+            uint64_t versionBefore = e.wrist[0].version;
+            f.h[0].gripPose.orientation = awayQ;
+            step(1);
+            CHECK(!e.wrist[0].visible, "always: turned over it hides at once");
+            f.h[0].gripPose.orientation = frontQ;
+            step(2);
+            CHECK(e.wrist[0].visible && e.wrist[0].wheel->name == "second" && e.wrist[0].version > versionBefore,
+                  "always: turned back it is on the same page");
+            auto readWith = [](const char* value) {
+                std::string err2, text = DefaultProfileJson();
+                text.insert(text.find("\"facing_deg\""), std::string("\"show\": \"") + value + "\", ");
+                return ParseProfileText(text, err2);
+            };
+            auto always = readWith("always"), strange = readWith("strange");
+            CHECK(always && (always->wrist[0].show == WristShow::Always) != (always->wrist[1].show == WristShow::Always),
+                  "always: read from the profile, per arm");
+            CHECK(strange && strange->wrist[0].show == WristShow::Look && strange->wrist[1].show == WristShow::Look,
+                  "always: an unknown value means look");
+            // as the checks below expect it
+            p->wrist[0].show = WristShow::Look;
+            f.h[0].gripPose.orientation = awayQ;
+            f.h[1].aimPose = XrPosef{ { 0, 0, 0, 1 }, { 0.3f, 1.2f, -0.3f } };
+            e.SetProfile(p);
+            step(5);
+        }
+
         // Right forearm, mirroring the left panel's pages.
         p->wrist[1] = p->wrist[0];
         p->wrist[1].pages.clear();

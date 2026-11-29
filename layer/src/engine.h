@@ -100,6 +100,9 @@ struct KeyboardView {
 struct WristView {
     bool visible = false;
     const Wheel* wheel = nullptr;
+    // The other hand can use the panel now, so its laser and fingertip show. Always true for a panel shown by looking;
+    // a panel that always shows needs the hand to point at or near it.
+    bool pointedAt = true;
     bool nested = false; // a Back cell is added in front of the items
     int hover = -1;      // cell index
     int pressed = -1;

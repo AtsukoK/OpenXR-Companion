@@ -781,6 +781,10 @@ MenuPage WristPanel(Engine& e, InGameMenu& m, int h) {
     p.rows.push_back(MenuRow::Choice("Press by", "", { "Poking", "Pointing", "Both" }, [W] { return (int)W->press; },
                                      [edit](int i) { edit([i](WristStyle& x) { x.press = (PressMethod)i; }); }));
     p.rows.push_back(MenuRow::Heading("When it shows"));
+    p.rows.push_back(MenuRow::Choice("Show", "Always: hidden only from behind; the laser shows when you point near it",
+                                     { "When I look at it", "Always" }, [W] { return (int)W->show; },
+                                     [edit](int i) { edit([i](WristStyle& x) { x.show = (WristShow)i; }); }));
+    if (W->show == WristShow::Always) return p; // the rest is about looking at it
     p.rows.push_back(MenuRow::Link("Try it and set it by hand", "Raise your arm and look: see when it shows, click a stick to set it",
                                    [&e] { e.StartWristViewSetup(); }));
     MenuRow facing = MenuRow::Number("Turned toward you within", "Bigger: shows with the arm less turned", [W] { return W->facingDeg; },

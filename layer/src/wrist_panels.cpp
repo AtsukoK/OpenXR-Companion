@@ -1,6 +1,7 @@
 // Wrist panels: a grid of buttons on each forearm. A panel only shows when that arm is turned so
 // the panel faces the eyes AND the user is looking at it, held for a moment. The other hand
-// presses by poking it (small movement) or by laser + trigger. The right panel can mirror the
+// presses by poking it (small movement) or by laser + trigger. Optionally a panel shows all the time, hidden only
+// when seen from behind; it then answers only while the other hand points at or near it. The right panel can mirror the
 // left panel's pages or have its own.
 #include "engine.h"
 #include <algorithm>
@@ -143,7 +144,7 @@ void WristPanels::Hide(int h) {
     wv.visible = false;
     wv.hover = -1;
     wv.version++;
-    Log("%s wrist panel hidden", h ? "right" : "left");
+    if (e.prof->wrist[h].show == WristShow::Look) Log("%s wrist panel hidden", h ? "right" : "left");
 }
 
 void WristPanels::ToPanel(int h, const XrPosef& pose, Vec3 worldPoint, float& u, float& v, float& depthM) const {
@@ -154,11 +155,46 @@ void WristPanels::ToPanel(int h, const XrPosef& pose, Vec3 worldPoint, float& u,
     depthM = l.z;
 }
 
+void WristPanels::Show(int h) {
+    const WristStyle& src = e.prof->WristPages(h);
+    WristView& wv = e.wrist[h];
+    Run& R = run_[h];
+    // A panel that always shows keeps its page when the arm is turned over and back.
+    bool keepsPage = e.prof->wrist[h].show == WristShow::Always && !R.stack.empty();
+    if (!keepsPage) R.stack.assign(1, &src.pages.find(src.start)->second);
+    uint64_t version = wv.version;
+    wv = WristView{};
+    wv.visible = true;
+    wv.version = version + 1; // keeps counting up, so the last picture is never taken for this one
+    wv.pointedAt = false;
+    R.shownAt = e.now;
+    R.lostSince = -1;
+    R.pokeArmed = false;
+    R.prevDepth = 1.f;
+}
+
+// Always shown, except from behind. No buzz or log line: arms turn over all the time.
+bool WristPanels::UpdateAlwaysVisible(int h, bool fromFront, bool forced) {
+    WristView& wv = e.wrist[h];
+    Run& R = run_[h];
+    if (!fromFront && !forced) {
+        R.closedByItem = false; // closed with a button: back after turning the arm over
+        Hide(h);
+        return false;
+    }
+    if (R.closedByItem) {
+        Hide(h);
+        R.stack.clear(); // starts on the first page again
+        return false;
+    }
+    if (!wv.visible) Show(h);
+    return true;
+}
+
 // Is the panel turned toward the eyes and being looked at? Looser once shown, so it does not flicker.
 // Shows it after show_ms, hides it hide_ms after the look is lost. False = not shown this frame.
 bool WristPanels::UpdateVisibility(int h, const XrPosef& pose, const Vec3& n) {
     const WristStyle& W = e.prof->wrist[h];
-    const WristStyle& src = e.prof->WristPages(h);
     WristView& wv = e.wrist[h];
     Run& R = run_[h];
     Vec3 eye = V(e.fr.head.position), c = V(pose.position);
@@ -174,6 +210,12 @@ bool WristPanels::UpdateVisibility(int h, const XrPosef& pose, const Vec3& n) {
     e.wristAngleValid[h] = true;
     e.wristWouldShow[h] = e.wristFacingNow[h] <= W.facingDeg && e.wristGazeNow[h] <= W.gazeDeg && dist < 0.8f;
     bool forced = e.adjust && !e.wristViewTest; // adjust mode: always shown (not while trying when it shows)
+    if (W.show == WristShow::Always) {
+        const float kShowAgain = 0.05f; // a few degrees past edge-on, so it does not flicker there
+        bool fromFront = Dot(n, toEye) > (wv.visible ? 0.f : kShowAgain);
+        e.wristWouldShow[h] = fromFront;
+        return UpdateAlwaysVisible(h, fromFront, forced);
+    }
     bool isWanted = (facing && looked && dist < 0.8f) || forced;
 
     if (!isWanted) { // Close/Back on the first page needs a fresh look
@@ -186,14 +228,7 @@ bool WristPanels::UpdateVisibility(int h, const XrPosef& pose, const Vec3& n) {
     if (!wv.visible) {
         bool waitedLongEnough = (e.now - R.condSince) * 1000 >= W.showMs || forced;
         if (!isWanted || R.closedByItem || !waitedLongEnough) return false;
-        R.stack.assign(1, &src.pages.find(src.start)->second);
-        wv = WristView{};
-        wv.visible = true;
-        wv.version++;
-        R.shownAt = e.now;
-        R.lostSince = -1;
-        R.pokeArmed = false;
-        R.prevDepth = 1.f;
+        Show(h);
         if (e.prof->haptics) e.haptics.push_back({ h, e.prof->hapticAmp * 0.6f, 0.02f });
         Log("%s wrist panel shown", h ? "right" : "left");
         return true;
@@ -355,6 +390,59 @@ bool WristPanels::UpdatePoint(int h, const XrPosef& pose, const Vec3& n, bool se
     return true;
 }
 
+// A panel that always shows is in the way of hands that are busy with the game, so it only answers (and the laser and
+// fingertip only show) while the other hand points at or near its front, or the fingertip is close, with the panel in view.
+bool WristPanels::IsPointedAt(int h, const XrPosef& pose, const Vec3& n) const {
+    const WristStyle& W = e.prof->wrist[h];
+    if (W.show == WristShow::Look || e.adjust) return true;
+    const WristView& wv = e.wrist[h];
+    const int o = 1 - h; // the pressing hand
+    const HandRaw& hr = e.fr.h[o];
+    if (!hr.aimValid) return false;
+    // A trigger already held elsewhere belongs to the game (firing while the hand sweeps past).
+    if (e.cur[o][C_TRIGGER][F_PRESS] && wv.hover < 0) return false;
+    Vec3 fwd = Rotate(e.fr.head.orientation, { 0, 0, -1 });
+    Vec3 toPanel = Norm(V(pose.position) - V(e.fr.head.position));
+    if (Dot(fwd, toPanel) < std::cos(45.f * kDeg)) return false;
+
+    const float marginM = wv.pointedAt ? 0.07f : 0.04f; // looser once on, so it does not flicker
+    auto isNearPanel = [&](Vec3 worldPoint, float& depthM) {
+        float u, v;
+        ToPanel(h, pose, worldPoint, u, v, depthM);
+        float m = marginM / W.size;
+        return u >= -m && u <= 1 + m && v >= -m && v <= 1 + m;
+    };
+    float depthM;
+    if (W.press != PressMethod::Point && isNearPanel(e.FingertipPos(o), depthM) && depthM > -0.04f && depthM < 0.10f) return true;
+
+    Vec3 ro = V(hr.aimPose.position), rd = Rotate(hr.aimPose.orientation, { 0, 0, -1 });
+    float den = Dot(rd, n);
+    if (den > -0.15f) return false; // along the panel or from behind
+    float t = Dot(V(pose.position) - ro, n) / den;
+    float reachM = W.press == PressMethod::Poke ? 0.25f : 1.5f;
+    return t > 0 && t < reachM && isNearPanel(ro + rd * t, depthM);
+}
+
+bool WristPanels::UpdatePointedAt(int h, const XrPosef& pose, const Vec3& n) {
+    WristView& wv = e.wrist[h];
+    Run& R = run_[h];
+    bool isPointedAt = IsPointedAt(h, pose, n);
+    if (isPointedAt && !wv.pointedAt) {
+        R.pointedSince = e.now;
+        R.pokeArmed = false; // a fingertip already in the panel must come out first
+        R.prevDepth = 1.f;
+    }
+    wv.pointedAt = isPointedAt;
+    if (isPointedAt) return true;
+    wv.cursor = false;
+    wv.touchDepth = 1.f;
+    if (wv.hover != -1) {
+        wv.hover = -1;
+        wv.version++;
+    }
+    return false;
+}
+
 void WristPanels::Update(int h) {
     const WristStyle& W = e.prof->wrist[h];
     const WristStyle& src = e.prof->WristPages(h); // whose pages are shown
@@ -372,10 +460,13 @@ void WristPanels::Update(int h) {
     if (!UpdateVisibility(h, pose, n)) return;
     SyncView(h, pose);
     if (UpdateGrab(h, pose)) return;
+    if (!UpdatePointedAt(h, pose, n)) return;
 
     const int o = 1 - h; // the pressing hand
     const HandRaw& hr = e.fr.h[o];
-    bool settled = e.now - R.shownAt > 0.2; // nothing fires in the first moment
+    // (a panel shown by looking is pointed at from the start)
+    double usableSince = W.show == WristShow::Always ? std::max(R.shownAt, R.pointedSince) : R.shownAt;
+    bool settled = e.now - usableSince > 0.2; // nothing fires in the first moment
     int hover = -1;
     wv.cursor = false;
     wv.touchDepth = 1.f;
