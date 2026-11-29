@@ -64,13 +64,18 @@ void OverlayQuad::Redraw(const OverlayContext& c, uint64_t version, std::vector<
 }
 
 void OverlayQuad::SubmitAs(XrCompositionLayerQuad& q, LayerList& layers, XrSpace space, const XrPosef& pose, XrExtent2Df size) {
+    SubmitPart(q, layers, space, pose, size, { { 0, 0 }, { panel_.w, panel_.h } });
+}
+
+void OverlayQuad::SubmitPart(XrCompositionLayerQuad& q, LayerList& layers, XrSpace space, const XrPosef& pose, XrExtent2Df size,
+                             XrRect2Di part) {
     if (!panel_.ready) return;
     q = XrCompositionLayerQuad{ XR_TYPE_COMPOSITION_LAYER_QUAD };
     q.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
     q.space = space;
     q.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
     q.subImage.swapchain = panel_.sc;
-    q.subImage.imageRect = { { 0, 0 }, { panel_.w, panel_.h } };
+    q.subImage.imageRect = part;
     q.pose = pose;
     q.size = size;
     layers.push_back((const XrCompositionLayerBaseHeader*)&q);
@@ -85,15 +90,25 @@ void OverlayQuad::Destroy(const OverlayContext& c) {
 
 void OverlayRenderer::Render(const OverlayContext& c, LayerList& layers) {
     // back to front: the screen under the menus, pointers on top, toasts last
+    size_t labelsFrom = 0, labelsTo = 0;
     RenderScreen(c, layers);
+    labelsFrom = layers.size();
+    RenderBindingLabels(c, layers);
+    labelsTo = layers.size();
     RenderWheel(c, layers);
     RenderKeyboard(c, layers);
     RenderWrists(c, layers);
+    RenderPressFeed(c, layers);
     RenderOffsets(c, layers);
     RenderMenu(c, layers);
     RenderPointers(c, layers);
     RenderToast(c, layers);
     RenderGuide(c, layers);
+    // A runtime may refuse a frame with more layers than every runtime has to take: the labels give way.
+    if (layers.size() > XR_MIN_COMPOSITION_LAYERS_SUPPORTED) {
+        size_t drop = std::min(labelsTo - labelsFrom, layers.size() - XR_MIN_COMPOSITION_LAYERS_SUPPORTED);
+        layers.erase(layers.begin() + (labelsTo - drop), layers.begin() + labelsTo);
+    }
 }
 
 void OverlayRenderer::RenderGuide(const OverlayContext& c, LayerList& layers) {
@@ -105,7 +120,8 @@ void OverlayRenderer::RenderGuide(const OverlayContext& c, LayerList& layers) {
 
 void OverlayRenderer::InvalidateAll() {
     for (OverlayQuad* q :
-         { &screenBar_, &screenPicker_, &wheel_, &keyboard_, &keyboardBar_, &offsets_, &menu_, &pointerDot_, &pointerBeam_, &finger_, &toast_, &guide_, &grabHint_[0], &grabHint_[1] })
+         { &screenBar_, &screenPicker_, &wheel_, &keyboard_, &keyboardBar_, &offsets_, &menu_, &pointerDot_, &pointerBeam_, &finger_, &toast_, &guide_, &grabHint_[0], &grabHint_[1],
+           &bindingLabels_[0], &bindingLabels_[1], &pressFeed_ })
         q->Invalidate();
     for (int h = 0; h < 2; h++) {
         wrist_[h].Invalidate();
@@ -115,7 +131,8 @@ void OverlayRenderer::InvalidateAll() {
 
 void OverlayRenderer::Destroy(const OverlayContext& c) {
     StopScreen(c);
-    for (OverlayQuad* q : { &wheel_, &keyboard_, &keyboardBar_, &offsets_, &menu_, &pointerDot_, &pointerBeam_, &finger_, &toast_, &guide_, &grabHint_[0], &grabHint_[1] })
+    for (OverlayQuad* q : { &wheel_, &keyboard_, &keyboardBar_, &offsets_, &menu_, &pointerDot_, &pointerBeam_, &finger_, &toast_, &guide_, &grabHint_[0], &grabHint_[1],
+                            &bindingLabels_[0], &bindingLabels_[1], &pressFeed_ })
         q->Destroy(c);
     for (int h = 0; h < 2; h++) {
         wrist_[h].Destroy(c);
@@ -348,6 +365,32 @@ void OverlayRenderer::RenderWrists(const OverlayContext& c, LayerList& layers) {
         }
         cursor_[h].Submit(layers, c.local, wv.cursorPose, { wv.cursorSize, wv.cursorSize });
     }
+}
+
+void OverlayRenderer::RenderBindingLabels(const OverlayContext& c, LayerList& layers) {
+    if (!c.local) return;
+    for (int h = 0; h < 2; h++) {
+        const BindingLabelsView& v = eng_.bindingDisplay.labelView[h];
+        if (!v.show) {
+            if (!eng_.bindingDisplay.labels.On() && bindingLabels_[h].Exists()) bindingLabels_[h].Destroy(c);
+            continue;
+        }
+        if (bindingLabels_[h].Ensure(c, v.texW, v.texH))
+            bindingLabels_[h].Redraw(c, v.version, scratch_, [&](std::vector<uint32_t>& px) { DrawBindingLabels(px, v.texW, v.texH, v, eng_.prof->style); });
+        for (size_t i = 0; i < v.cards.size() && i < 3; i++) {
+            const BindingLabelCard& card = v.cards[i];
+            bindingLabels_[h].SubmitPart(labelQuad_[h][i], layers, c.local, card.pose, card.size, { { card.x, card.y }, { card.w, card.h } });
+        }
+    }
+}
+
+void OverlayRenderer::RenderPressFeed(const OverlayContext& c, LayerList& layers) {
+    const PressFeedView& v = eng_.bindingDisplay.feed;
+    if (!c.local || (!v.show[0] && !v.show[1])) return;
+    if (pressFeed_.Ensure(c, v.kW, v.kH))
+        pressFeed_.Redraw(c, v.version, scratch_, [&](std::vector<uint32_t>& px) { DrawPressFeed(px, v.kW, v.kH, v, eng_.prof->style); });
+    for (int h = 0; h < 2; h++)
+        if (v.show[h]) pressFeed_.SubmitAs(feedQuad_[h], layers, c.local, v.pose[h], v.size[h]);
 }
 
 void OverlayRenderer::RenderOffsets(const OverlayContext& c, LayerList& layers) {

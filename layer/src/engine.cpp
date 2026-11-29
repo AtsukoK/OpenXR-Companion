@@ -27,6 +27,7 @@ void Engine::SetProfile(std::shared_ptr<Profile> p) {
             screenMirror.run_.init = true;
         } else if (screen.on)
             screenMirror.run_.placeFront = true;
+        bindingDisplay.ProfileChanged();
         offs = prof->offsets; // controller offsets: the file's values (also after the editor saves)
         offsetsPanel.run_.sel = offs.linkHands ? 2 : (offsetsPanel.run_.sel == 2 ? 1 : offsetsPanel.run_.sel);
         offsetsPanel.run_.kind = offs.aimSame ? 2 : (offsetsPanel.run_.kind == 2 ? 0 : offsetsPanel.run_.kind);
@@ -71,8 +72,9 @@ void Engine::Reset() {
     padToggles.clear();
     padHolds.clear();
     padPulses.clear();
-    steadyAimSwitched = false;
-    steadyAimHolds.clear();
+    steadyAim = HeldSwitch{};
+    bindingDisplay.labels.holds.clear();
+    bindingDisplay.presses.holds.clear();
     toggledModes.clear();
     layers.clear();
     for (auto& b : bs)
@@ -100,7 +102,11 @@ bool Engine::IsOn(const Action& a) const {
     case ActType::Offsets:
         return (a.mode == ActMode::Panel && offView.open) || ((a.mode == ActMode::Enable || a.mode == ActMode::On) && offs.enabled);
     case ActType::SteadyAim:
-        return a.mode != ActMode::Off && SteadyAimOn();
+        return a.mode != ActMode::Off && steadyAim.On();
+    case ActType::BindingLabels:
+        return a.mode != ActMode::Off && bindingDisplay.labels.On();
+    case ActType::PressFeed:
+        return a.mode != ActMode::Off && bindingDisplay.presses.On();
     case ActType::Menu:
         return menuView.open;
     default:
@@ -199,6 +205,8 @@ void Engine::EditBindings(const std::function<void(std::vector<Binding>&)>& edit
     xrHolds.clear();
     edit(prof->bindings);
     bs.assign(prof->bindings.size(), BState{});
+    steadyAim.holds.clear();
+    bindingDisplay.BindingsChanged();
 }
 
 void Engine::EditProfile(const std::function<void(Profile&)>& edit) {
@@ -427,7 +435,9 @@ bool Engine::RunAction(const Action& a, int hand, int bi, bool fromWheel) {
         OffsetsAction(a);
         return false;
     case ActType::SteadyAim:
-        return SteadyAimAction(a, fromWheel ? -1 : bi);
+    case ActType::BindingLabels:
+    case ActType::PressFeed:
+        return SwitchAction(a, fromWheel ? -1 : bi);
     case ActType::Mirror:
         mirrorAsk = a.mode == ActMode::On ? MirrorRequest::On : a.mode == ActMode::Off ? MirrorRequest::Off : MirrorRequest::Toggle;
         return false;
@@ -452,16 +462,25 @@ bool Engine::RunAction(const Action& a, int hand, int bi, bool fromWheel) {
     }
 }
 
+HeldSwitch& Engine::SwitchOf(ActType t) {
+    return t == ActType::BindingLabels ? bindingDisplay.labels : t == ActType::PressFeed ? bindingDisplay.presses : steadyAim;
+}
+
 // Held: on while the controller button is. A wheel item, a tap or a double-tap has nothing to hold, so it switches.
-bool Engine::SteadyAimAction(const Action& a, int bi) {
+bool Engine::SwitchAction(const Action& a, int bi) {
+    HeldSwitch& sw = SwitchOf(a.type);
     bool canHold = bi >= 0 && prof->bindings[bi].gesture != Gesture::Tap && prof->bindings[bi].gesture != Gesture::DoubleTap;
     if (a.mode == ActMode::Hold && canHold) {
-        steadyAimHolds.insert(bi); // no message or buzz: either would disturb the shot
+        sw.holds.insert(bi); // no message or buzz: either would disturb a steadied shot
         return true;
     }
-    steadyAimSwitched = a.mode == ActMode::On ? true : a.mode == ActMode::Off ? false : !steadyAimSwitched;
-    Log("steady aim %s", steadyAimSwitched ? "on" : "off");
-    Toast(!steadyAimSwitched ? "Steady aim off" : offs.enabled ? "Steady aim ON" : "Steady aim needs controller offsets turned on", 1.5);
+    sw.on = a.mode == ActMode::On ? true : a.mode == ActMode::Off ? false : !sw.on;
+    std::string name = a.type == ActType::BindingLabels ? "Bindings around the controllers"
+                       : a.type == ActType::PressFeed   ? "Presses on the wrist panels"
+                                                        : "Steady aim";
+    Log("%s %s", name.c_str(), sw.on ? "on" : "off");
+    bool needsOffsets = a.type == ActType::SteadyAim && sw.on && !offs.enabled;
+    Toast(needsOffsets ? "Steady aim needs controller offsets turned on" : name + (sw.on ? " ON" : " off"), 1.5);
     return false;
 }
 
@@ -484,7 +503,9 @@ void Engine::EndAction(const Action& a, int bi) {
         padHolds.erase(bi);
         break;
     case ActType::SteadyAim:
-        steadyAimHolds.erase(bi);
+    case ActType::BindingLabels:
+    case ActType::PressFeed:
+        SwitchOf(a.type).holds.erase(bi);
         break;
     case ActType::Layer:
         SetLayer(a.layer, false);
@@ -510,6 +531,7 @@ void Engine::Fire(int bi) {
     bool holds = RunAction(b.action, b.chord.back().hand, bi, false);
     bool wantsEnd = holds && (b.gesture == Gesture::Press || b.gesture == Gesture::Hold || b.gesture == Gesture::WhileHeld ||
                               b.gesture == Gesture::DoubleTapHold);
+    bindingDisplay.Fired(bi, b.action, wantsEnd, false);
     if (wantsEnd)
         s.needEnd = true;
     else if (holds)
@@ -521,6 +543,7 @@ void Engine::EndB(int bi) {
     if (s.needEnd) {
         s.needEnd = false;
         EndAction(prof->bindings[bi].action, bi);
+        bindingDisplay.Released(bi);
     }
 }
 
@@ -598,6 +621,7 @@ void Engine::ProcessBindings() {
                 if (t.mode == ActMode::Hold) t.mode = ActMode::Tap;
                 Log("short press '%s' (%s)", b.name.c_str(), b.chordText.c_str());
                 if (RunAction(t, trig.hand, -1, false)) EndAction(t, -1);
+                bindingDisplay.Fired(i, t, false, true);
             } else if (b.gesture == Gesture::Hold && !s.fired && b.tapPassthrough)
                 pulses.push_back({ trig.hand, trig.comp, MakeOv(trig), now + 0.08 });
             // Double-tap with a single-tap action: a short first tap waits for the window to pass (below).
@@ -622,6 +646,7 @@ void Engine::ProcessBindings() {
         if (t.mode == ActMode::Hold) t.mode = ActMode::Tap;
         Log("single tap '%s' (%s)", b.name.c_str(), b.chordText.c_str());
         if (RunAction(t, b.chord.back().hand, -1, false)) EndAction(t, -1);
+        bindingDisplay.Fired(i, t, false, true);
     }
     // A double tap on a .touch input only counts touches that never become a real press:
     // pressing the button (e.g. B twice fast to loot) cancels it, so it can't open a wheel.
@@ -909,6 +934,7 @@ void Engine::Update(const Frame& f) {
     keyboard.UpdateBar();
     offsetsPanel.Update();
     menu.Update();
+    bindingDisplay.Update();
     ComputeBlocks();
     UpdateGamepad();
     UpdatePointers();

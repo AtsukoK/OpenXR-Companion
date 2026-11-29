@@ -32,6 +32,8 @@ public:
     void Submit(LayerList& layers, XrSpace space, const XrPosef& pose, XrExtent2Df size) { SubmitAs(quad_, layers, space, pose, size); }
     // The same picture shown more than once (one quad per copy, kept by the caller until xrEndFrame).
     void SubmitAs(XrCompositionLayerQuad& quad, LayerList& layers, XrSpace space, const XrPosef& pose, XrExtent2Df size);
+    // Only a part of the picture (pixels).
+    void SubmitPart(XrCompositionLayerQuad& quad, LayerList& layers, XrSpace space, const XrPosef& pose, XrExtent2Df size, XrRect2Di part);
     void Invalidate() { drawn_ = kNothing; }
     void Destroy(const OverlayContext& c);
 
@@ -74,6 +76,8 @@ private:
     void RenderWheel(const OverlayContext& c, LayerList& layers);
     void RenderKeyboard(const OverlayContext& c, LayerList& layers);
     void RenderWrists(const OverlayContext& c, LayerList& layers);
+    void RenderBindingLabels(const OverlayContext& c, LayerList& layers);
+    void RenderPressFeed(const OverlayContext& c, LayerList& layers);
     void RenderOffsets(const OverlayContext& c, LayerList& layers);
     void RenderMenu(const OverlayContext& c, LayerList& layers);
     void RenderPointers(const OverlayContext& c, LayerList& layers);
@@ -98,6 +102,8 @@ private:
     OverlayQuad keyboard_, keyboardBar_;
     OverlayQuad wrist_[2], cursor_[2];
     OverlayQuad offsets_;
+    OverlayQuad bindingLabels_[2], pressFeed_;
+    XrCompositionLayerQuad labelQuad_[2][3]{}, feedQuad_[2]{};
     OverlayQuad menu_;
     OverlayQuad pointerDot_, pointerBeam_, finger_;
     OverlayQuad toast_;

@@ -61,7 +61,7 @@ public class BlockOpenConv : ChoiceConverter
 public class TypeConv : ChoiceConverter
 {
     protected override bool Exclusive => true;
-    protected override IEnumerable<string> Values(ITypeDescriptorContext c) => new[] { "none", "key", "sequence", "xr_input", "gamepad", "wheel", "back", "close", "layer", "reload", "keyboard", "page", "adjust", "screen", "controller_offsets", "steady_aim", "headset_mirror", "settings_menu" };
+    protected override IEnumerable<string> Values(ITypeDescriptorContext c) => new[] { "none", "key", "sequence", "xr_input", "gamepad", "wheel", "back", "close", "layer", "reload", "keyboard", "page", "adjust", "screen", "controller_offsets", "steady_aim", "binding_labels", "press_feed", "headset_mirror", "settings_menu" };
 }
 public class ModeConv : ChoiceConverter
 {
@@ -165,6 +165,8 @@ public class ProfileModel
     [Browsable(false)][JsonPropertyName("pointer")] public PointerModel Pointer { get; set; } = new();
     [Browsable(false)][JsonPropertyName("screen")] public ScreenModel Screen { get; set; } = new();
     [Browsable(false)][JsonPropertyName("controller_offsets")] public OffsetsModel Offsets { get; set; } = new();
+
+    [Browsable(false)][JsonPropertyName("binding_display")] public BindingDisplayModel BindingDisplay { get; set; } = new();
 
     [Browsable(false)][JsonPropertyName("wrist_left")] public WristModel WristLeft { get; set; } = new();
     [Browsable(false)][JsonPropertyName("wrist_right")] public WristModel WristRight { get; set; } = new() { Mirror = true };
@@ -278,6 +280,17 @@ public class WristModel
 }
 
 // Laser / pointing correction (Quest Touch aim ray is high and tilted up) and wrist-panel helpers.
+// Showing the player's own bindings in the game: around the controllers, and presses above the wrist panels.
+public class BindingDisplayModel
+{
+    [JsonPropertyName("labels")] public bool Labels { get; set; }
+    [JsonPropertyName("labels_when")] public string LabelsWhen { get; set; } = "always";
+    [JsonPropertyName("presses")] public bool Presses { get; set; }
+    [JsonPropertyName("presses_where")] public string PressesWhere { get; set; } = "panel";
+    [JsonPropertyName("size")] public float Size { get; set; } = 1f;
+    [JsonPropertyName("seconds")] public float Seconds { get; set; } = 4f;
+}
+
 public class PointerModel
 {
     [JsonPropertyName("correction")] public string Correction { get; set; } = "auto";
@@ -544,6 +557,8 @@ public class ActionModel
         "controller_offsets" => $"controller offsets {Mode}".Trim(),
         "headset_mirror" => $"headset mirror {Mode}".Trim(),
         "steady_aim" => $"steady aim {Mode}".Trim(),
+        "binding_labels" => $"show my bindings {Mode}".Trim(),
+        "press_feed" => $"show my presses {Mode}".Trim(),
         "settings_menu" => "in-game settings menu",
         _ => Type,
     };

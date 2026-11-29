@@ -65,7 +65,7 @@ public partial class SettingsPageView : UserControl
     };
 
     readonly ProfileModel p = Shell.Store.Profile;
-    public static readonly string[] Ported = { "general", "wheel", "pointing", "keyboard", "screen", "offsets", "advanced", "mirror", "experimental" };
+    public static readonly string[] Ported = { "general", "wheel", "pointing", "keyboard", "screen", "offsets", "show", "advanced", "mirror", "experimental" };
 
     public SettingsPageView(string key)
     {
@@ -81,6 +81,7 @@ public partial class SettingsPageView : UserControl
             "keyboard" or "advanced" => null,
             "experimental" => "Unfinished features, all off until you switch them on. For every game and profile.",
             "mirror" => "A window on your desktop that shows what the headset shows, wheels and panels included. For you, for OBS, or for people watching.",
+            "show" => "See your own bindings inside the game (not the game's own controls): which ones work right now, and what the game is sent when you press one.",
             "offsets" => "Turns and moves the controllers the GAME sees, for when its hands or guns point too low or too high.",
             _ => "How the overlay behaves in this game.",
         };
@@ -96,6 +97,7 @@ public partial class SettingsPageView : UserControl
             case "pointing": body.Children.Add(Cards.Make("Laser and fingertip", Pointing())); break;
             case "keyboard": body.Children.Add(new WrapPanel { Children = { Cards.Make("VR keyboard", Keyboard()), new CalibrationTip("keyboard", "keyboard", "wider / narrower") { Margin = new Thickness(14, 0, 0, 0) } } }); break;
             case "screen": body.Children.Add(new WrapPanel { Children = { Cards.Make("Screen mirror", Screen()), new CalibrationTip("screen", "screen", "bigger / smaller") { Margin = new Thickness(14, 0, 0, 0) } } }); break;
+            case "show": body.Children.Add(Cards.Make("Show my bindings", ShowBindings())); break;
             case "offsets": body.Children.Add(Cards.Make("Controller offsets", Offsets())); break;
             case "mirror": body.Children.Add(Cards.Make("Headset mirror", HeadsetMirror())); break;
             case "experimental": body.Children.Add(Cards.Make("⚠ Experimental", Experimental())); break;

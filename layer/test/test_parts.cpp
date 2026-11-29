@@ -876,3 +876,145 @@ void TestReloadRedraws() { // after a profile reload the wrist panels and keyboa
     e.SetProfile(q);
     CHECK(e.wrist[0].version > 7 && e.wrist[1].version > 3 && e.kb.version > 5, "reload: panel versions keep counting up (old pictures are redrawn)");
 }
+
+void TestBindingDisplay() { // the player's own bindings around the controllers, and presses on the wrist panels
+    const char* json = R"JSON({ "binding_display": { "labels": true, "presses": true, "seconds": 2 },
+      "wrist_left": { "enabled": true, "start_page": "main", "pages": { "main": { "title": "Main", "items": [
+          { "label": "Map", "action": { "type": "key", "keys": "M" } } ] } } },
+      "bindings": [
+        { "name": "jump", "input": "right.a", "gesture": "press", "action": { "type": "key", "keys": "Space" } },
+        { "name": "off", "input": "right.b", "enabled": false, "action": { "type": "key", "keys": "B" } },
+        { "name": "combat", "input": "right.b", "layers": "combat", "action": { "type": "key", "keys": "K" } },
+        { "name": "two", "input": "right.thumbrest", "gesture": "hold", "hold_ms": 200, "action": { "type": "key", "keys": "Z" },
+          "tap_action": { "type": "key", "keys": "X" } },
+        { "name": "combo", "input": "left.grip+right.trigger", "gesture": "while_held", "action": { "type": "key", "keys": "Ctrl+R", "mode": "hold" } },
+        { "name": "mode", "input": "left.x", "gesture": "press", "action": { "type": "layer", "layer": "combat", "mode": "toggle" } },
+        { "name": "crouch", "input": "left.y", "gesture": "press", "action": { "type": "key", "keys": "C", "mode": "toggle" } },
+        { "name": "show", "input": "left.thumbrest", "gesture": "while_held", "action": { "type": "binding_labels", "mode": "hold" } },
+        { "name": "feed", "input": "left.thumbstick", "gesture": "press", "action": { "type": "press_feed", "mode": "toggle" } } ] })JSON";
+    std::string err;
+    auto p = ParseProfileText(json, err);
+    CHECK(p != nullptr, ("binding display: the profile reads " + err).c_str());
+    if (!p) return;
+    Keys::SetDryRun(true);
+    Engine e;
+    e.SetProfile(p);
+    Frame f;
+    f.headValid = true;
+    f.head = XrPosef{ { 0, 0, 0, 1 }, { 0, 1.6f, 0 } };
+    for (int h = 0; h < 2; h++) {
+        f.h[h].gripValid = f.h[h].aimValid = true;
+        f.h[h].gripPose = f.h[h].aimPose = XrPosef{ { 0, 0, 0, 1 }, { h ? 0.2f : -0.2f, 1.3f, -0.4f } };
+    }
+    auto step = [&](double sec = 0.02) {
+        for (double s = 0; s < sec - 1e-6; s += 0.01) {
+            f.t += 0.01;
+            e.Update(f);
+        }
+    };
+    auto find = [&](int hand, const std::string& does) -> const BindingLabelRow* {
+        for (auto& c : e.bindingDisplay.labelView[hand].cards)
+            for (auto& r : c.rows)
+                if (r.does == does) return &r;
+        return nullptr;
+    };
+    auto& feed = e.bindingDisplay.feed;
+    f.t = 10;
+    step();
+    const BindingLabelsView& right = e.bindingDisplay.labelView[1];
+    CHECK(right.show && find(1, "Space") && find(1, "Z") && find(1, "X"), "binding labels: shown from the start, short press included");
+    CHECK(!find(1, "B") && !find(1, "K"), "binding labels: a switched off binding and one whose mode is off are not listed");
+    CHECK(right.cards.size() == 2 && find(1, "Ctrl+R") && find(1, "Ctrl+R")->input == "L Grip + Trigger, while held",
+          "binding labels: thumb buttons and trigger have their own card, a combo says what is held");
+    Vec3 toEye = Norm(V(f.head.position) - V(right.cards[0].pose.position)), n = Rotate(right.cards[0].pose.orientation, { 0, 0, 1 });
+    CHECK(Dot(toEye, n) > 0.9f && right.cards[0].pose.position.y > 1.35f, "binding labels: the cards face the eyes, the thumb buttons' above the hand");
+
+    f.h[1].b1 = true;
+    step();
+    CHECK(find(1, "Space")->lit && feed.rows.size() == 1 && feed.rows[0].state == PressState::Held && feed.rows[0].does == "Space" &&
+              feed.rows[0].source == "Right A",
+          "presses: held A lights its row and is listed as held, with the key sent");
+    f.h[1].b1 = false;
+    step();
+    CHECK(feed.rows[0].state == PressState::Sent, "presses: let go");
+    f.h[1].b1 = true;
+    step();
+    f.h[1].b1 = false;
+    step(0.5);
+    CHECK(feed.rows.size() == 1 && feed.rows[0].times == 2 && !find(1, "Space")->lit, "presses: the same press again is counted, the row goes dark");
+    f.h[1].rest = true;
+    step(0.05);
+    f.h[1].rest = false;
+    step();
+    CHECK(feed.rows.back().does == "X" && feed.rows.back().source == "Right thumbrest, short" && find(1, "X")->lit && !find(1, "Z")->lit,
+          "presses: a short press shows what it sent");
+    f.h[0].b1 = true;
+    step();
+    f.h[0].b1 = false;
+    step();
+    CHECK(find(1, "K") != nullptr, "binding labels: a binding appears when its mode turns on");
+    f.h[0].b2 = true;
+    step();
+    CHECK(find(0, "C")->on && feed.rows.back().state == PressState::On, "presses: a toggle says it is on");
+    f.h[0].b2 = false;
+    step();
+    CHECK(feed.rows.size() <= (size_t)PressFeedView::kRows, "presses: only the last few");
+
+    {
+        std::vector<uint32_t> px;
+        DrawBindingLabels(px, right.texW, right.texH, right, p->style);
+        SavePng(px, right.texW, right.texH, L"binding_labels.png");
+        DrawPressFeed(px, feed.kW, feed.kH, feed, p->style);
+        SavePng(px, feed.kW, feed.kH, L"press_feed.png");
+    }
+    e.wrist[0].visible = false;
+    step();
+    CHECK(!feed.show[0] && !feed.show[1], "presses: no strip while no wrist panel shows");
+    p->bindingDisplay.where = PressesWhere::Wrist;
+    // turn the arm so the panel faces the eyes, whatever its placement: the strip shows on at least one way round
+    bool shown = false;
+    for (int i = 0; i < 4; i++) {
+        float a = i * 1.5707963f * 0.5f;
+        f.h[0].gripPose.orientation = { 0, 0, std::sin(a), std::cos(a) };
+        step();
+        shown = shown || feed.show[0];
+    }
+    CHECK(shown, "presses: at the wrist, also without the panel");
+    step(3);
+    CHECK(feed.rows.empty() && !feed.show[0], "presses: gone after a while");
+
+    f.h[0].sc = true;
+    step();
+    f.h[0].sc = false;
+    step();
+    CHECK(!e.bindingDisplay.presses.On(), "presses: the action switches the strip off");
+    f.h[1].b1 = true;
+    step();
+    f.h[1].b1 = false;
+    step();
+    CHECK(feed.rows.empty(), "presses: nothing is listed while it is off");
+
+    e.bindingDisplay.labels.on = false;
+    step();
+    CHECK(!right.show, "binding labels: off");
+    f.h[0].rest = true;
+    step();
+    bool held = right.show;
+    f.h[0].rest = false;
+    step();
+    CHECK(held && !right.show, "binding labels: shown only while the bound button is held");
+    auto again = ParseProfileText(json, err);
+    e.SetProfile(again);
+    step();
+    CHECK(!e.bindingDisplay.labels.On(), "binding labels: a profile reload keeps what was switched in the headset");
+    e.bindingDisplay.labels.on = true;
+    again->bindingDisplay.when = LabelsWhen::Look;
+    step();
+    bool away = right.show;
+    Vec3 to = Norm(V(f.h[1].gripPose.position) - V(f.head.position));
+    Vec3 z = to * -1.f, x = Norm(Cross({ 0, 1, 0 }, z));
+    f.head.orientation = QuatFromBasis(x, Cross(z, x), z);
+    step();
+    CHECK(!away && right.show, "binding labels: 'look' shows them only while looking at the controller");
+    Keys::SetDryRun(false);
+}

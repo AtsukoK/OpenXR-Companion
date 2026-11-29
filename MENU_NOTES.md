@@ -1,3 +1,10 @@
+# RESUME HERE (2026-11-29, later): branch live-bindings (on steady-aim; local, not pushed), untested in headset
+Build waits in G:/Claude/OpenXR Companion Testing/_new_build (the user was playing): "PUT NEW BUILD IN PLACE.bat" copies it.
+layer/src/binding_display.*: actions binding_labels + press_feed (HeldSwitch, shared with steady_aim), profile section
+binding_display. Labels: 3 cards per hand from one swapchain (SubmitPart), redrawn only when a row changes; dropped first
+when a frame has more than 16 layers. Feed: strip above the wrist panels. Editor: Settings > Show my bindings.
+Editor checks while the user plays: run the exe on a hidden Win32 desktop (CreateDesktop), never on theirs.
+
 # RESUME HERE (2026-11-29): branch steady-aim (local, not pushed), built into G:/Claude/OpenXR Companion Testing, untested in headset
 Why: scoped guns still shook. Tarkov log: two reads per frame for the same time; the second got an old correction on a raw
 pose, so its shake passed through whatever the strength. New filter layer/src/hand_steady.* (replaces SpaceSteady): same-time

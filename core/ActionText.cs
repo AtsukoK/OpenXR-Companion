@@ -3,6 +3,8 @@ namespace OpenXRCompanionEditor;
 // What an action does, in words ("Presses F5", "Opens wheel 'right'").
 public static class ActionText
 {
+    static string Switched(string mode) => mode switch { "on" => ": on", "off" => ": off", "toggle" => " on / off", _ => " while held" };
+
     public static string Plain(ActionModel a)
     {
         if (a == null)
@@ -18,6 +20,8 @@ public static class ActionText
             "adjust" => "Adjust mode on/off: grip to move, stick to resize",
             "headset_mirror" => a.Mode switch { "on" => "Turns the headset mirror window on", "off" => "Turns the headset mirror window off", _ => "Headset mirror window on / off" },
             "steady_aim" => a.Mode switch { "on" => "Turns steady aim on", "off" => "Turns steady aim off", "toggle" => "Steady aim on / off", _ => "Steady aim while held" },
+            "binding_labels" => "My bindings around the controllers" + Switched(a.Mode),
+            "press_feed" => "My presses on the wrist panels" + Switched(a.Mode),
             "settings_menu" => "Opens the in-game settings menu",
             "controller_offsets" => a.Mode switch
             {

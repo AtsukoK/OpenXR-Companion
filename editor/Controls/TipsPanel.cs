@@ -176,6 +176,8 @@ public class TipsPanel : Border
         "screen" => ("Shows a desktop monitor or a single window (Discord, a guide, chat) on your wrist or in front of you. Point at it to use the mouse; its bar picks the monitor or window.", "screen"),
         "keyboard" => ("A keyboard in VR for chat, names and search boxes. Grab it with the grip to move it; while calibrating, the stick resizes it.", "keyboard"),
         "controller_offsets" => ("Opens a panel in the headset that turns and moves the game's hands and guns until they match your real ones. Saved for that game only.", "offsets"),
+        "binding_labels" => ("Small cards around each controller with your own bindings that work right now. A row lights up while it fires.", null),
+        "press_feed" => ("A strip above the wrist panel with your last presses and what the game was sent.", null),
         "steady_aim" => ("Extra steady hands and guns while it is on, for scopes and long shots. Put it on the button you aim or hold your breath with: the game still gets that button. Settings > Controller offsets sets how steady.", null),
         "headset_mirror" => ("A window on your desktop showing what you see in the headset, panels and wheels included: for recording, OBS or people watching. Settings > Headset mirror sets eye and zoom.", "headset_mirror"),
         "settings_menu" => ("The overlay's settings inside the headset: the same things as this editor, without taking the headset off.", "settings_menu"),

@@ -172,6 +172,10 @@ static Action ParseAction(const json& j, const std::string& ctx) {
         a.type = ActType::Gamepad;
     else if (t == "steady_aim")
         a.type = ActType::SteadyAim;
+    else if (t == "binding_labels")
+        a.type = ActType::BindingLabels;
+    else if (t == "press_feed")
+        a.type = ActType::PressFeed;
     else if (t == "none" || t.empty())
         a.type = ActType::None;
     else
@@ -211,10 +215,10 @@ static Action ParseAction(const json& j, const std::string& ctx) {
             a.mode != ActMode::Grab && a.mode != ActMode::Reset)
             throw std::runtime_error(ctx + ": controller_offsets mode must be panel, enable, on, off, grab or reset");
     }
-    if (a.type == ActType::SteadyAim) {
+    if (IsHeldSwitch(a.type)) {
         if (a.mode == ActMode::Tap) a.mode = ActMode::Hold;
         if (a.mode != ActMode::Hold && a.mode != ActMode::Toggle && a.mode != ActMode::On && a.mode != ActMode::Off)
-            throw std::runtime_error(ctx + ": steady_aim mode must be hold, toggle, on or off");
+            throw std::runtime_error(ctx + ": " + t + " mode must be hold, toggle, on or off");
     }
     if (a.type == ActType::Layer && a.mode == ActMode::Tap) a.mode = ActMode::Toggle;
     if (j.contains("target")) {
@@ -325,6 +329,20 @@ static void ParsePointer(const json& k, PointerStyle& P) {
     P.tipForwardM = std::clamp(P.tipForwardM, -0.1f, 0.15f);
     P.tipUpM = std::clamp(P.tipUpM, -0.1f, 0.1f);
     P.tipInwardM = std::clamp(P.tipInwardM, -0.1f, 0.1f);
+}
+
+static void ParseBindingDisplay(const json& k, BindingDisplayStyle& D) {
+    Get(k, "labels", D.labels);
+    Get(k, "presses", D.presses);
+    std::string when, where;
+    Get(k, "labels_when", when);
+    Get(k, "presses_where", where);
+    ParseEnum(kLabelsWhenNames, Lower(when), D.when);
+    ParseEnum(kPressesWhereNames, Lower(where), D.where);
+    Get(k, "size", D.size);
+    Get(k, "seconds", D.seconds);
+    D.size = std::clamp(D.size, 0.5f, 2.f);
+    D.seconds = std::clamp(D.seconds, 1.f, 30.f);
 }
 
 static void ParseControllerOffsets(const json& k, OffsetStyle& O) {
@@ -614,6 +632,7 @@ static std::shared_ptr<Profile> ParseProfile(const json& j) {
     if (j.contains("style")) ParseStyle(j["style"], p->style);
     if (j.contains("selection")) ParseSel(j["selection"], p->sel);
     if (j.contains("pointer")) ParsePointer(j["pointer"], p->pointer);
+    if (j.contains("binding_display") && j["binding_display"].is_object()) ParseBindingDisplay(j["binding_display"], p->bindingDisplay);
     if (j.contains("controller_offsets")) ParseControllerOffsets(j["controller_offsets"], p->offsets);
     if (j.contains("keyboard")) ParseKeyboard(j["keyboard"], p->kb);
     if (j.contains("dock")) ParseDock(j["dock"], p->dock);
@@ -955,7 +974,8 @@ static json ActionJson(const Action& a, const json& original) {
         { ActType::Keyboard, "keyboard" }, { ActType::Page, "page" },       { ActType::Adjust, "adjust" },
         { ActType::Screen, "screen" },     { ActType::Offsets, "controller_offsets" },
         { ActType::Mirror, "headset_mirror" }, { ActType::Menu, "settings_menu" }, { ActType::Gamepad, "gamepad" },
-        { ActType::SteadyAim, "steady_aim" } };
+        { ActType::SteadyAim, "steady_aim" },
+        { ActType::BindingLabels, "binding_labels" }, { ActType::PressFeed, "press_feed" } };
     json o = original.is_object() ? original : json::object();
     Action was;
     try {
@@ -995,6 +1015,8 @@ static json ActionJson(const Action& a, const json& original) {
     case ActType::Mirror:
     case ActType::Offsets:
     case ActType::SteadyAim:
+    case ActType::BindingLabels:
+    case ActType::PressFeed:
         o["mode"] = ActModeKey(a.mode);
         if (a.type == ActType::Screen) {
             if (a.place)
@@ -1154,6 +1176,14 @@ bool SaveMenuEdits(Profile& p, std::string& err) {
             pt["smoothing"] = r2(p.pointer.smoothing);
             pt["finger"] = p.pointer.finger;
             pt["guide_laser"] = p.pointer.guide;
+            json& bd = j["binding_display"];
+            const BindingDisplayStyle& D = p.bindingDisplay;
+            bd["labels"] = D.labels;
+            bd["presses"] = D.presses;
+            bd["labels_when"] = EnumKey(kLabelsWhenNames, D.when);
+            bd["presses_where"] = EnumKey(kPressesWhereNames, D.where);
+            bd["size"] = r2(D.size);
+            bd["seconds"] = r2(D.seconds);
         }
         if (!WriteFileAtomic(path, j.dump(2))) {
             err = "cannot write " + WToUtf8(path);

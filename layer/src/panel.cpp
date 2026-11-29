@@ -674,6 +674,91 @@ void DrawList(std::vector<uint32_t>& out, int W, int H, const std::string& title
     Grab(bmp, out, W, H);
 }
 
+static void AddRoundRect(GraphicsPath& path, float x, float y, float w, float h, float r) {
+    path.AddArc(x, y, r, r, 180, 90);
+    path.AddArc(x + w - r, y, r, r, 270, 90);
+    path.AddArc(x + w - r, y + h - r, r, r, 0, 90);
+    path.AddArc(x, y + h - r, r, r, 90, 90);
+    path.CloseFigure();
+}
+
+// Text on one line, cut off with "..." where it doesn't fit.
+static void DrawLine(Graphics& g, const std::string& text, Font& font, const Brush& brush, float x, float y, float w, float h, StringAlignment align) {
+    StringFormat fmt(StringFormatFlagsNoWrap);
+    fmt.SetAlignment(align);
+    fmt.SetLineAlignment(StringAlignmentCenter);
+    fmt.SetTrimming(StringTrimmingEllipsisCharacter);
+    g.DrawString(Utf8ToW(text).c_str(), -1, &font, RectF(x, y, w, h), &fmt, &brush);
+}
+
+void DrawBindingLabels(std::vector<uint32_t>& out, int W, int H, const BindingLabelsView& v, const Style& st) {
+    EnsureGdi();
+    Bitmap bmp(W, H, PixelFormat32bppPARGB);
+    Graphics g(&bmp);
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+    g.Clear(Color(0, 0, 0, 0));
+    const float rowH = (float)BindingDisplay::kRowPx, pad = (float)BindingDisplay::kPadPx;
+    auto inputFont = MakeFont(st, rowH * 0.5f, FontStyleRegular), doesFont = MakeFont(st, rowH * 0.52f, FontStyleBold);
+    SolidBrush bg{ Color(st.bg) }, text{ Color(st.text) }, accent{ Color(st.accent) }; // see-through: it can be up all the time
+    SolidBrush lit{ Color(st.hover) }, on{ Color(st.toggled) }, white{ Color(0xFFFFFFFF) };
+    Pen edge(Color(st.border), 2.f);
+    for (const BindingLabelCard& c : v.cards) {
+        GraphicsPath card;
+        AddRoundRect(card, c.x + 1.f, c.y + 1.f, c.w - 2.f, c.h - 2.f, 24.f);
+        g.FillPath(&bg, &card);
+        g.DrawPath(&edge, &card);
+        float y = c.y + pad;
+        for (const BindingLabelRow& r : c.rows) {
+            if (r.lit || r.on) {
+                GraphicsPath mark;
+                AddRoundRect(mark, c.x + 6.f, y + 2, c.w - 12.f, rowH - 4, 16.f);
+                g.FillPath(r.lit ? &lit : &on, &mark);
+            }
+            DrawLine(g, r.input, *inputFont, r.lit ? white : accent, c.x + pad, y, (float)c.inputW, rowH, StringAlignmentNear);
+            float at = c.x + pad + c.inputW;
+            DrawLine(g, r.does, *doesFont, text, at, y, c.x + c.w - pad - at, rowH, StringAlignmentNear);
+            y += rowH;
+        }
+    }
+    Grab(bmp, out, W, H);
+}
+
+void DrawPressFeed(std::vector<uint32_t>& out, int W, int H, const PressFeedView& v, const Style& st) {
+    EnsureGdi();
+    Bitmap bmp(W, H, PixelFormat32bppPARGB);
+    Graphics g(&bmp);
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+    g.Clear(Color(0, 0, 0, 0));
+    const float pad = 14.f, rowH = (H - 2 * pad) / PressFeedView::kRows;
+    const float top = H - 2 * pad - rowH * v.rows.size(); // grows upward: the newest is nearest the panel
+    GraphicsPath card;
+    AddRoundRect(card, 1, top + 1, W - 2.f, H - top - 2, 24.f);
+    SolidBrush bg{ Color(st.bg | 0x40000000u) }, text{ Color(st.text) }, accent{ Color(st.accent) };
+    SolidBrush held{ Color(st.hover) }, on{ Color(st.toggled) };
+    Pen edge(Color(st.border), 2.f);
+    g.FillPath(&bg, &card);
+    g.DrawPath(&edge, &card);
+    auto sourceFont = MakeFont(st, rowH * 0.5f, FontStyleRegular), doesFont = MakeFont(st, rowH * 0.54f, FontStyleBold);
+    const float sourceW = W * 0.46f, stateW = 84.f, doesX = pad + sourceW, doesW = W - 2 * pad - sourceW - stateW;
+    float y = top + pad;
+    for (const PressRow& r : v.rows) {
+        if (r.state == PressState::Held || r.state == PressState::On) {
+            GraphicsPath mark;
+            AddRoundRect(mark, 6, y + 2, W - 12.f, rowH - 4, 16.f);
+            g.FillPath(r.state == PressState::Held ? &held : &on, &mark);
+        }
+        std::string state = r.state == PressState::Held ? "held" : r.state == PressState::On ? "ON" : r.state == PressState::Off ? "off" : "";
+        if (r.times > 1) state = "x" + std::to_string(r.times) + (state.empty() ? "" : " ") + state;
+        DrawLine(g, r.source, *sourceFont, r.state == PressState::Sent || r.state == PressState::Off ? accent : text, pad, y, sourceW, rowH, StringAlignmentNear);
+        DrawLine(g, "\xE2\x86\x92 " + r.does, *doesFont, text, doesX, y, doesW, rowH, StringAlignmentNear);
+        DrawLine(g, state, *sourceFont, text, W - pad - stateW, y, stateW, rowH, StringAlignmentFar);
+        y += rowH;
+    }
+    Grab(bmp, out, W, H);
+}
+
 void DrawWrist(std::vector<uint32_t>& out, int S, const Profile& p, const WristStyle& ws, const WristView& v) {
     EnsureGdi();
     Bitmap bmp(S, S, PixelFormat32bppPARGB);

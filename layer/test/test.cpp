@@ -24,6 +24,7 @@ void TestInGameMenu();
 void TestMenuSave();
 void TestMenuHub();
 void TestMenuWarnings();
+void TestBindingDisplay();
 
 // ---------------------------------------------------------------- a pretend OpenXR runtime under the real layer DLL
 #include <openxr/openxr_loader_negotiation.h>
@@ -2805,6 +2806,7 @@ int main(int argc, char** argv) {
               "HP Reverb G2: nothing it doesn't have (no touch, no thumbrest)");
     }
     TestGameHandOffsets();
+    TestBindingDisplay();
     TestOverlay();
     TestGameInputFilter();
     TestFingertip();

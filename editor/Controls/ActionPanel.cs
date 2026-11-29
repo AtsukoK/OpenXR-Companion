@@ -59,9 +59,9 @@ public class ActionPanel : Form
     readonly ChoiceCombo screenMon = new(Monitors.Choices(true));
     readonly TextBox screenWin = new() { Width = 400, Watermark = "empty = a monitor; or part of a window title / program name" };
     readonly ChoiceCombo offMode = new(Choices.OffsetModes, 460);
-    readonly ChoiceCombo steadyMode = new(Choices.SteadyModes, 300);
+    readonly ChoiceCombo switchMode = new(Choices.SwitchModes, 300);
     readonly ChoiceCombo mirMode = new(Choices.MirrorModes, 300);
-    readonly Control lKeys, lKeyMode, lSteps, lWheel, lPage, lConfirm, lLayer, lLayerMode, lTarget, lPad, lScreenMode, lScreenPlace, lScreenMon, lScreenWin, lOffMode, lMirMode, lSteadyMode;
+    readonly Control lKeys, lKeyMode, lSteps, lWheel, lPage, lConfirm, lLayer, lLayerMode, lTarget, lPad, lScreenMode, lScreenPlace, lScreenMon, lScreenWin, lOffMode, lMirMode, lSwitchMode;
 
     public ActionPanel(string kind, WristModel wrist = null)
     {
@@ -124,7 +124,7 @@ public class ActionPanel : Form
         lOffMode = AddRow("Offsets", offMode, "Settings > Controller offsets has the numbers, sliders and reset buttons too.");
         lMirMode = AddRow("Headset mirror", mirMode, "The window shows on the desktop; Settings > Headset mirror sets eye, zoom and frame rate.");
 
-        lSteadyMode = AddRow("Steady aim", steadyMode, "Settings > Controller offsets sets how steady it makes your hands.");
+        lSwitchMode = AddRow("When", switchMode, "Settings > Controller offsets sets how steady steady aim is; Settings > Show my bindings has the rest.");
 
         what.Click += async (s, e) =>
         {
@@ -164,7 +164,7 @@ public class ActionPanel : Form
         screenMon.SelectionChanged += (s, e) => { int? m = int.TryParse(screenMon.Code, out var mm) ? mm : null; if (!loading && screenMon.Code != null && a.Monitor != m) { a.Monitor = m; Fire(); } };
         screenWin.TextChanged += (s, e) => { if (!loading && !Same(a.Window, screenWin.Text)) { a.Window = string.IsNullOrWhiteSpace(screenWin.Text) ? null : screenWin.Text.Trim(); Fire(); } };
         offMode.SelectionChanged += (s, e) => { if (!loading && offMode.Code != null && a.Mode != offMode.Code) { a.Mode = offMode.Code; Fire(); } };
-        steadyMode.SelectionChanged += (s, e) => { if (!loading && steadyMode.Code != null && a.Mode != steadyMode.Code) { a.Mode = steadyMode.Code; Fire(); } };
+        switchMode.SelectionChanged += (s, e) => { if (!loading && switchMode.Code != null && a.Mode != switchMode.Code) { a.Mode = switchMode.Code; Fire(); } };
         mirMode.SelectionChanged += (s, e) => { if (!loading && mirMode.Code != null && a.Mode != mirMode.Code) { a.Mode = mirMode.Code; Fire(); } };
     }
 
@@ -233,7 +233,9 @@ public class ActionPanel : Form
                     a.Mode = "toggle";
                 break;
             case ActionType.SteadyAim:
-                if (Choices.SteadyModes.All(c => c.Code != a.Mode) || (InWheel && a.Mode == "hold"))
+            case ActionType.BindingLabels:
+            case ActionType.PressFeed:
+                if (Choices.SwitchModes.All(c => c.Code != a.Mode) || (InWheel && a.Mode == "hold"))
                     a.Mode = InWheel ? "toggle" : "hold";
                 break;
             case ActionType.ControllerOffsets:
@@ -269,8 +271,8 @@ public class ActionPanel : Form
         screenMon.Code = a.Monitor?.ToString() ?? "";
         screenWin.Text = a.Window ?? "";
         mirMode.Code = a.Type == ActionType.HeadsetMirror && !string.IsNullOrEmpty(a.Mode) ? a.Mode : "toggle";
-        steadyMode.SetChoices(InWheel ? Choices.SteadyModes.Where(c => c.Code != "hold").ToArray() : Choices.SteadyModes);
-        steadyMode.Code = a.Type == ActionType.SteadyAim && !string.IsNullOrEmpty(a.Mode) && !(InWheel && a.Mode == "hold") ? a.Mode : (InWheel ? "toggle" : "hold");
+        switchMode.SetChoices(InWheel ? Choices.SwitchModes.Where(c => c.Code != "hold").ToArray() : Choices.SwitchModes);
+        switchMode.Code = ActionType.IsSwitch(a.Type) && !string.IsNullOrEmpty(a.Mode) && !(InWheel && a.Mode == "hold") ? a.Mode : (InWheel ? "toggle" : "hold");
         offMode.Code = a.Type == ActionType.ControllerOffsets && !string.IsNullOrEmpty(a.Mode) ? a.Mode : "panel";
         loading = false;
         Sync();
@@ -301,7 +303,7 @@ public class ActionPanel : Form
         Show(lScreenMon, turnsOn);
         Show(lScreenWin, turnsOn);
         Show(lOffMode, t == ActionType.ControllerOffsets);
-        Show(lSteadyMode, t == ActionType.SteadyAim);
+        Show(lSwitchMode, ActionType.IsSwitch(t));
         Show(lMirMode, t == ActionType.HeadsetMirror);
     }
 }

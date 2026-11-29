@@ -29,7 +29,11 @@ bool ParseInput(const std::string& s, InputId& out);
 std::string InputName(const InputId& i);
 int ParseCompName(const std::string& s); // "trigger", "primary", ... -> Comp or -1
 
-enum class ActType { None, Key, Sequence, XrInput, Wheel, Back, Close, Layer, Reload, Keyboard, Page, Adjust, Screen, Offsets, Mirror, Menu, Gamepad, SteadyAim };
+enum class ActType { None, Key, Sequence, XrInput, Wheel, Back, Close, Layer, Reload, Keyboard, Page, Adjust, Screen, Offsets, Mirror, Menu, Gamepad, SteadyAim, BindingLabels, PressFeed };
+// Actions that switch something, or hold it on while their button is held (HeldSwitch).
+inline bool IsHeldSwitch(ActType t) {
+    return t == ActType::SteadyAim || t == ActType::BindingLabels || t == ActType::PressFeed;
+}
 
 // Text <-> enum tables for profile settings: { value, "text in the file" }.
 template <class E>
@@ -361,7 +365,22 @@ struct OffsetStyle {
     }
 };
 
+// Showing the player's own bindings in the game (binding_display.h).
+enum class LabelsWhen { Always, Look };   // around the controllers: always, or while looking at the controller
+enum class PressesWhere { Panel, Wrist }; // only with a wrist panel showing, or at the wrist without one too
+inline constexpr EnumName<LabelsWhen> kLabelsWhenNames[] = { { LabelsWhen::Always, "always" }, { LabelsWhen::Look, "look" } };
+inline constexpr EnumName<PressesWhere> kPressesWhereNames[] = { { PressesWhere::Panel, "panel" }, { PressesWhere::Wrist, "wrist" } };
+struct BindingDisplayStyle {
+    bool labels = false;  // on when the game starts: the bindings around the controllers
+    bool presses = false; // the same: presses above the wrist panels
+    LabelsWhen when = LabelsWhen::Always;
+    PressesWhere where = PressesWhere::Panel;
+    float size = 1.f;    // of both
+    float seconds = 4.f; // how long a press stays listed
+};
+
 struct Profile {
+    BindingDisplayStyle bindingDisplay;
     mutable std::string sourceName; // a save into default.json moves the profile to user_defaults.json
     PointerStyle pointer;
     OffsetStyle offsets;

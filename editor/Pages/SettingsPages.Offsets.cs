@@ -32,6 +32,45 @@ public partial class SettingsPageView
     // the right hand's values flipped for the left hand
     static void MirrorTo(OffsetModel a, OffsetModel d) { d.Pitch = a.Pitch; d.Yaw = -a.Yaw; d.Roll = -a.Roll; d.X = -a.X; d.Y = a.Y; d.Z = a.Z; }
 
+    // Settings > Show my bindings
+    Form ShowBindings()
+    {
+        var d = p.BindingDisplay;
+        var f = new Form { LabelWidth = 260 };
+        f.AddRow("", Check("Show my bindings around the controllers from the start", () => d.Labels, v => d.Labels = v),
+            "Small cards beside each controller list your own bindings that work right now: switched on, and their mode is on. A row lights up while it fires; green = its toggle is on.");
+        f.AddRow("Show them", Pick(new Choice[] { new("always", "Always"), new("look", "Only while I look at the controller") }, () => d.LabelsWhen, v => d.LabelsWhen = v));
+        f.AddRow("", SwitchButton(ActionType.BindingLabels, "Show my bindings", "toggle", "left.thumbstick+right.thumbstick", GestureKind.Press),
+            "A button of your own to switch them in the game (or hold it to see them). Wheel items and wrist panel buttons can do it too.");
+        f.AddRow("", Check("Show my presses on the wrist panels from the start", () => d.Presses, v => d.Presses = v),
+            "A strip above the wrist panel with your last presses and what the game was sent: controller bindings, panel buttons and wheel items. Held ones stay lit.");
+        f.AddRow("Show the strip", Pick(new Choice[] { new("panel", "While the wrist panel shows"), new("wrist", "At the wrist, also without the panel") }, () => d.PressesWhere, v => d.PressesWhere = v));
+        f.AddRow("A press stays for (seconds)", Num(1, 30, 0.5m, 1, () => d.Seconds, v => d.Seconds = v));
+        f.AddRow("", SwitchButton(ActionType.PressFeed, "Show my presses", "toggle", "left.thumbstick+right.primary", GestureKind.Press),
+            "A button of your own to switch the strip in the game.");
+        f.AddRow("Size of both", Num(0.5m, 2, 0.1m, 1, () => d.Size, v => d.Size = v));
+        return f;
+    }
+
+    // Goes to the binding that does this; makes one first when there is none.
+    Button SwitchButton(string type, string name, string mode, string input, string gesture)
+    {
+        BindingModel Existing() => p.Bindings.FirstOrDefault(b => b.Enabled && b.Action?.Type == type) ?? p.Bindings.FirstOrDefault(b => b.Action?.Type == type);
+        var button = new Button { Content = Existing() == null ? "Set a button to switch it…" : "Button that switches it…" };
+        button.Click += (s, e) =>
+        {
+            var b = Existing();
+            if (b == null)
+            {
+                b = new BindingModel { Name = name, Input = input, Gesture = gesture, Action = new ActionModel { Type = type, Mode = mode } };
+                p.Bindings.Add(b);
+                Shell.Store.MarkDirty();
+            }
+            Shell.Go("binding:" + p.Bindings.IndexOf(b));
+        };
+        return button;
+    }
+
     BindingModel SteadyBinding() => p.Bindings.FirstOrDefault(b => b.Enabled && b.Action?.Type == ActionType.SteadyAim)
                                     ?? p.Bindings.FirstOrDefault(b => b.Action?.Type == ActionType.SteadyAim);
 

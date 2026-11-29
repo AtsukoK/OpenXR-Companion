@@ -118,6 +118,7 @@ void WristPanels::Activate(int h, int cell, int presser) {
     }
     case ActType::Wheel: // a real radial wheel; the panels step aside while it is open
         e.RunAction(a, presser, -1, false);
+        e.bindingDisplay.Pressed("Panel: " + it.label, a);
         return;
     case ActType::Back:
         if (R.stack.size() > 1)
@@ -131,6 +132,7 @@ void WristPanels::Activate(int h, int cell, int presser) {
         return;
     default:
         e.RunAction(a, presser, -1, true);
+        e.bindingDisplay.Pressed("Panel: " + it.label, a);
     }
 }
 

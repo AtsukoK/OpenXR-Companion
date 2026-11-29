@@ -105,6 +105,7 @@ void Engine::Select(int idx) {
     if (adjust && it.action.type != ActType::Adjust && it.action.type != ActType::Close && it.action.type != ActType::Keyboard)
         return; // adjust mode: finishing, or the keyboard to place it
     RunAction(it.action, wr.selHand, -1, true);
+    if (it.action.type != ActType::Close) bindingDisplay.Pressed("Wheel: " + it.label, it.action);
     if (wr.open && (prof->sel.closeAfterSelect || it.action.type == ActType::Close))
         CloseWheel();
     else

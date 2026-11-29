@@ -5,6 +5,10 @@
 ### New
 - **Steady aim** (optional): extra steady hands and guns for scopes and long shots. A new action for any button, touch, combo, wheel item or panel button, held or on / off. Settings > Controller offsets has its strength and adds it to a button in one click; the game still gets that button, so it can share the one you aim or hold your breath with. The in-headset menu has both strengths under More settings.
 
+- **Show my bindings**: small cards float around each controller with your own bindings that work right now (not the game's controls; they follow your modes). A row lights up while it fires. Always, or only while you look at the controller.
+- **Show my presses**: a strip above the wrist panels with your last presses (controller bindings, panel buttons, wheel items) and the key the game was sent; held ones stay lit, toggles say ON / off.
+  - Both can start on (Settings > Show my bindings, also in the in-headset menu) and both are actions for any button, wheel item or panel button, switched or held. Off by default.
+
 ### Improved
 - **Steady the game's hands**: much less shake left at the same setting, with no more lag. Games that read each hand twice per frame (most Unity games) got the second, newer pose with its shake still in it; every pose is steadied now. Back and forth shake no longer counts as moving, and tremor is filtered twice as steeply.
 

@@ -25,6 +25,10 @@ public static class ActionType
     public const string SettingsMenu = "settings_menu";
     public const string HeadsetMirror = "headset_mirror";
     public const string SteadyAim = "steady_aim";
+    public const string BindingLabels = "binding_labels";
+    public const string PressFeed = "press_feed";
+    // Switched on and off, or on while held.
+    public static bool IsSwitch(string type) => type is SteadyAim or BindingLabels or PressFeed;
     public const string None = "none";
     public const string Page = "page";
 }
@@ -107,6 +111,8 @@ public static class Choices
         new(ActionType.Screen, "Mirror a monitor: show / hide it, switch monitor, frame rate or place"),
         new(ActionType.ControllerOffsets, "Controller offsets: fix how the game's hands and guns point"),
         new(ActionType.SteadyAim, "Steady aim: extra steady hands for scopes and long shots"),
+        new(ActionType.BindingLabels, "Show my bindings around the controllers"),
+        new(ActionType.PressFeed, "Show my presses on the wrist panels"),
         new(ActionType.SettingsMenu, "In-game settings menu: change bindings and sticks in the headset"),
         new(ActionType.HeadsetMirror, "Headset mirror: a desktop window showing what the headset shows"), new(ActionType.None, "Do nothing"),
     };
@@ -126,8 +132,8 @@ public static class Choices
         new("grab", "Grab to set: hold grip, turn the controller to where it feels right, let go"),
         new("reset", "Reset every offset to 0"),
     };
-    // Steady aim on a controller button; a wheel item or panel button has nothing to hold (no "hold" there).
-    public static readonly Choice[] SteadyModes = { new("hold", "Only while held"), new("toggle", "Press: on / off"), new("on", "Turn it on"), new("off", "Turn it off") };
+    // Steady aim, my bindings and my presses on a controller button; a wheel item or panel button has nothing to hold (no "hold" there).
+    public static readonly Choice[] SwitchModes = { new("hold", "Only while held"), new("toggle", "Press: on / off"), new("on", "Turn it on"), new("off", "Turn it off") };
     public static readonly Choice[] MirrorModes = { new("toggle", "Turn it on / off"), new("on", "Turn it on"), new("off", "Turn it off") };
     public static readonly Choice[] ScreenPlaces =
     {

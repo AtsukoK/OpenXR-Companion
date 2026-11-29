@@ -6,6 +6,7 @@
 #include "vr_keyboard.h"
 #include "offsets_panel.h"
 #include "in_game_menu.h"
+#include "binding_display.h"
 #include <functional>
 #include <set>
 
@@ -223,6 +224,7 @@ class Engine {
     friend class OffsetsPanel;
     friend class VrKeyboard;
     friend class InGameMenu;
+    friend class BindingDisplay;
 
 public:
     // ---------------- driving it (the layer, once per frame)
@@ -240,7 +242,7 @@ public:
     StickShape StickShapeOf(int hand) const { return prof->sticks[hand]; }
     // The pose the game's grip (kind 0) or aim (kind 1) space of a hand is moved by; false = leave it.
     bool OffsetPose(int hand, int kind, XrPosef& out) const;
-    bool SteadyAimOn() const { return steadyAimSwitched || !steadyAimHolds.empty(); } // extra steadying for long shots
+    bool SteadyAimOn() const { return steadyAim.On(); } // extra steadying for long shots
     OffsetStyle offs; // live controller offsets (from the profile, changed in the headset)
 
     // ---------------- what the overlay draws (each view has a version that changes with its look)
@@ -250,6 +252,7 @@ public:
     PointerView pointer[2]; // per controller
     ScreenView screen;
     OffsetView offView;
+    BindingDisplay bindingDisplay{ *this }; // the bindings around the controllers, presses on the wrist panels
     MenuView menuView; // the in-game settings menu
     std::vector<GameUse> gameUses; // the game's own controls on the controllers in use (set by the layer)
     ControllerKind KindOf(int hand) const { return fr.h[hand].kind; } // which controller a hand holds now
@@ -365,10 +368,9 @@ private:
     std::map<int, std::string> padHolds;
     std::vector<std::pair<std::string, double>> padPulses;
     void UpdateGamepad();
-    // steady aim: switched on, or held by these bindings
-    bool steadyAimSwitched = false;
-    std::set<int> steadyAimHolds;
-    bool SteadyAimAction(const Action& a, int bi); // true: it lasts until EndAction
+    HeldSwitch steadyAim;
+    HeldSwitch& SwitchOf(ActType t);
+    bool SwitchAction(const Action& a, int bi); // true: it lasts until EndAction
     WheelRun wr;
     double now = 0, lastNow = 0;
     // What a grip is holding while things are being placed by hand.

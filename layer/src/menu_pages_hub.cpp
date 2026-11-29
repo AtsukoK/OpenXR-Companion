@@ -71,6 +71,10 @@ std::string ItemWords(Engine& e, const Action& a, const ItemListRef& ref) {
         return "Controller offsets";
     case ActType::SteadyAim:
         return "Steady aim (long shots)";
+    case ActType::BindingLabels:
+        return "Shows your bindings";
+    case ActType::PressFeed:
+        return "Shows your presses";
     case ActType::Adjust:
         return "Adjust mode (place things)";
     case ActType::Reload:
@@ -573,6 +577,8 @@ MenuPage ItemAction(Engine& e, InGameMenu& m, const ItemListRef& ref, int index)
     simple("Headset mirror (on / off)", "The window on the desktop showing your view", ActType::Mirror, ActMode::Toggle, "Mirror");
     simple("Controller offsets panel", "", ActType::Offsets, ActMode::Panel, "Offsets");
     simple("Steady aim (long shots) on / off", "Extra steady hands", ActType::SteadyAim, ActMode::Toggle, "Steady aim");
+    simple("My bindings around the controllers on / off", "", ActType::BindingLabels, ActMode::Toggle, "My bindings");
+    simple("My presses on the wrist panels on / off", "", ActType::PressFeed, ActMode::Toggle, "My presses");
     simple("Adjust mode", "Grab wheels, panels and the keyboard to place them", ActType::Adjust, ActMode::Toggle, "Adjust");
     p.rows.push_back(MenuRow::Heading(ref.wrist ? "On the panel" : "On the wheel"));
     simple("Back", ref.wrist ? "To the page before" : "To the wheel before (on a sub-wheel)", ActType::Back, ActMode::Tap, "Back");
@@ -878,6 +884,25 @@ MenuPage MoreSettings(Engine& e, InGameMenu& m) {
                                      [edit](bool on) { edit([on](Profile& x) { x.pointer.finger = on; }); }));
     p.rows.push_back(MenuRow::Toggle("Short laser while a panel shows", "", [pr] { return pr->pointer.guide; },
                                      [edit](bool on) { edit([on](Profile& x) { x.pointer.guide = on; }); }));
+    p.rows.push_back(MenuRow::Heading("Show my bindings"));
+    p.rows.push_back(MenuRow::Toggle("Around the controllers", "The bindings that work now, lit while they fire",
+                                     [&e] { return e.bindingDisplay.labels.on; },
+                                     [&e, edit](bool on) {
+                                         edit([on](Profile& x) { x.bindingDisplay.labels = on; });
+                                         e.bindingDisplay.labels.on = on;
+                                     }));
+    p.rows.push_back(MenuRow::Choice("... shown", "", { "Always", "Looking at the controller" }, [pr] { return (int)pr->bindingDisplay.when; },
+                                     [edit](int i) { edit([i](Profile& x) { x.bindingDisplay.when = (LabelsWhen)i; }); }));
+    p.rows.push_back(MenuRow::Toggle("Presses on the wrist panels", "What you pressed and what the game was sent",
+                                     [&e] { return e.bindingDisplay.presses.on; },
+                                     [&e, edit](bool on) {
+                                         edit([on](Profile& x) { x.bindingDisplay.presses = on; });
+                                         e.bindingDisplay.presses.on = on;
+                                     }));
+    p.rows.push_back(MenuRow::Choice("... shown", "", { "With the panel", "At the wrist, panel or not" }, [pr] { return (int)pr->bindingDisplay.where; },
+                                     [edit](int i) { edit([i](Profile& x) { x.bindingDisplay.where = (PressesWhere)i; }); }));
+    p.rows.push_back(Percent("Size of both", "", [pr] { return pr->bindingDisplay.size; },
+                             [edit](float v) { edit([v](Profile& x) { x.bindingDisplay.size = v; }); }, 0.5f, 2, 0.1f));
     p.rows.push_back(MenuRow::Heading("Game hands"));
     p.rows.push_back(Percent("Steady the game's hands", "All the time: hands and guns, for shaky hands", [&e] { return e.offs.smoothing; },
                              [&e](float v) { e.offs.smoothing = v; e.OffsetsChanged(); }, 0, 1, 0.1f, "off"));

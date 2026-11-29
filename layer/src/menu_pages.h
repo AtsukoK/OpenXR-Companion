@@ -48,6 +48,8 @@ MenuPage Modes(Engine& e, InGameMenu& m); // switch modes (layers) on / off, see
 
 // "Right A", "Left thumbstick: up", "Right trigger (touch)": an input in words.
 std::string InputWords(const InputId& id);
+// What an action does, short: "Key: Space (hold)", "Opens wheel 'right'".
+std::string ActionWords(const Action& a);
 // A part's name on its own, capitalised: "A", "Trigger", "D-pad up" ("View" for the Steam Frame's left menu button).
 std::string PartName(int hand, int comp, ControllerKind kind);
 } // namespace MenuPages
