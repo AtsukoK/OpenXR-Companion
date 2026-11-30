@@ -4,6 +4,7 @@ seen from behind (wrist_panels.cpp UpdateAlwaysVisible, no buzz / log), no look 
 (IsPointedAt: laser within 4 cm of the panel, 7 cm once on, or fingertip close; panel within 45 degrees of the view; not while
 the trigger was already held) gates laser, fingertip, presses and trigger blocking. Page kept when turned over.
 Installed in G:/Claude/OpenXR Companion Testing 2026-11-30; test list "TESTING NOTES 2026-11-30 always show.md".
+Also: grab ring and grab range moved from the palm to the laser start (Engine::GrabPoint, all placing grabs).
 
 # RESUME HERE (2026-11-29, later): branch live-bindings (on steady-aim; local, not pushed), untested in headset
 Build waits in G:/Claude/OpenXR Companion Testing/_new_build (the user was playing): "PUT NEW BUILD IN PLACE.bat" copies it.

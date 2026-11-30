@@ -12,6 +12,7 @@
 - **Wrist panels can always show** (per arm, off by default): the panel stays on your arm and only hides when you see it from behind, like the screen mirror. The laser and fingertip show, and buttons answer, only while your other hand points at or near it. A trigger you're already holding stays with the game. It keeps its page when you turn the arm over and back. Wrist panels > Panel settings > When it shows, or in the in-headset menu.
 
 ### Improved
+- **Calibrating**: the grab ring sits where the controller's laser starts, and that is now the point that grabs (it was in the palm).
 - **Steady the game's hands**: much less shake left at the same setting, with no more lag. Games that read each hand twice per frame (most Unity games) got the second, newer pose with its shake still in it; every pose is steadied now. Back and forth shake no longer counts as moving, and tremor is filtered twice as steeply.
 
 ## v0.3.2 (2026-11-26)

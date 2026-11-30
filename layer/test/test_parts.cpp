@@ -432,8 +432,11 @@ void TestGrabHints() {
     step(10);
     CHECK(e.grabHint[1].show && !e.grabHint[1].active, "grab hints: calibrating shows a ring at the hand, nothing in reach");
     CHECK(e.wrist[0].visible, "grab hints: the left wrist panel shows while calibrating");
-    f.h[1].gripPose.position = e.wrist[0].pose.position;
+    f.h[1].aimPose.position = e.wrist[0].pose.position; // the laser start is what grabs, not the palm
     step(3);
+    CHECK(Len(V(e.grabHint[1].pose.position) - e.GrabPoint(1)) < 0.001f &&
+              Len(V(e.grabHint[1].pose.position) - V(f.h[1].gripPose.position)) > 0.1f,
+          "grab hints: the ring sits where the laser starts");
     CHECK(e.grabHint[1].active && e.grabHint[1].label == "Wrist panel" && e.wrist[0].grabGlow,
           "grab hints: the right hand at the left wrist panel names it and the panel glows");
     {

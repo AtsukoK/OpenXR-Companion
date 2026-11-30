@@ -1257,7 +1257,7 @@ int main(int argc, char** argv) {
         f.h[0].b1 = false;
         step(3);
         CHECK(e.adjust && e.kb.visible, "keyboard: adjust mode can be switched on while it is open, and it stays open");
-        f.h[1].gripPose.position = X(k0);
+        f.h[1].gripPose.position = f.h[1].aimPose.position = X(k0);
         step(2);
         f.h[1].grip = 1;
         step(2);
@@ -1348,7 +1348,7 @@ int main(int argc, char** argv) {
         pressBar(2);
         CHECK(e.dockAdjust, "dock: 'Adjust dock' starts placing the docked screen");
         Vec3 s0 = V(e.screen.pose.position);
-        f.h[1].gripPose.position = X(s0);
+        f.h[1].gripPose.position = f.h[1].aimPose.position = X(s0);
         step(2);
         f.h[1].grip = 1;
         step(2);
@@ -1743,7 +1743,7 @@ int main(int argc, char** argv) {
         step();
         CHECK(e.adjust && e.screen.shown && e.screen.poseValid, "screen adjust: shown in adjust mode even while off");
         Vec3 c = V(e.screen.pose.position);
-        f.h[1].gripPose.position = X(c + Vec3{ 0.05f, 0, 0 });
+        f.h[1].gripPose.position = f.h[1].aimPose.position = X(c + Vec3{ 0.05f, 0, 0 });
         step();
         f.h[1].grip = 1.f;
         step(2);

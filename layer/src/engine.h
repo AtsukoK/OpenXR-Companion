@@ -309,6 +309,8 @@ public:
     void SetupFinish(bool completed);
     // Where a hand's poking fingertip is (the corrected laser start, moved by the pointer's fingertip settings).
     Vec3 FingertipPos(int hand) const;
+    // Where a hand's grip grabs things from when placing them: where its laser starts (the grab ring shows it there).
+    Vec3 GrabPoint(int hand) const;
     // Is this action a toggle that is currently on? (key toggle, game input toggle, layer)
     bool IsOn(const Action& a) const;
     // Change the profile's bindings (the in-game menu): whatever a binding is doing is ended first, and the

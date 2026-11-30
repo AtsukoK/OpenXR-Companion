@@ -232,7 +232,7 @@ void Engine::UpdateGrabHints() {
         bool show = adjust && hr.gripValid && fr.headValid && !(grab.Active() && grab.hand == g);
         std::string label;
         if (show && !grab.Active()) {
-            Vec3 hand = V(hr.gripPose.position);
+            Vec3 hand = GrabPoint(g);
             int t = 1 - g;
             if (label.empty() && fr.h[t].aimValid && Len(hand - FingertipPos(t)) <= 0.05f) label = "Fingertip";
             if (label.empty() && wr.open && g == 1 - wr.openerHand && Len(hand - V(wr.pose.position)) < prof->style.radius + 0.08f) {
@@ -253,8 +253,8 @@ void Engine::UpdateGrabHints() {
                 Len(hand - V(screen.pose.position)) < screen.widthM * 0.6f + 0.08f)
                 label = "Screen";
         }
-        if (show) { // facing the eyes, at the hand
-            Vec3 pos = V(hr.gripPose.position), z = Norm(V(fr.head.position) - pos), up{ 0, 1, 0 };
+        if (show) { // facing the eyes, where the laser starts
+            Vec3 pos = GrabPoint(g), z = Norm(V(fr.head.position) - pos), up{ 0, 1, 0 };
             Vec3 x = Norm(Cross(up, z));
             v.pose = { QuatFromBasis(x, Cross(z, x), z), X(pos) };
         }
@@ -307,7 +307,7 @@ void Engine::UpdateAdjustWheel() {
     Vec3 c = V(wr.pose.position);
     if (!grab.Active()) {
         bool edge = cur[g][C_GRIP][F_PRESS] && !prev[g][C_GRIP][F_PRESS];
-        if (edge && hr.gripValid && Len(V(hr.gripPose.position) - c) < st.radius + 0.08f) StartGrab(GrabTarget::Wheel, g, wr.pose);
+        if (edge && hr.gripValid && Len(GrabPoint(g) - c) < st.radius + 0.08f) StartGrab(GrabTarget::Wheel, g, wr.pose);
         return;
     }
     if (!cur[g][C_GRIP][F_PRESS] || !hr.gripValid) {
@@ -338,7 +338,7 @@ void Engine::UpdateAdjustFingertips() {
             bool edge = cur[g][C_GRIP][F_PRESS] && !prev[g][C_GRIP][F_PRESS];
             if (!edge || !gh.gripValid || !fr.h[t].aimValid) continue;
             Vec3 tip = FingertipPos(t);
-            if (Len(V(gh.gripPose.position) - tip) > kGrabRangeM) continue;
+            if (Len(GrabPoint(g) - tip) > kGrabRangeM) continue;
             StartGrab(FingertipGrab(t), g, { fr.h[t].aimPose.orientation, X(tip) });
             if (prof->haptics) haptics.push_back({ g, prof->hapticAmp * 0.6f, 0.015f });
             return;

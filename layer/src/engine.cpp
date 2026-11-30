@@ -710,6 +710,11 @@ Vec3 Engine::FingertipPos(int hand) const {
     return V(hr.aimPose.position) + Rotate(hr.aimPose.orientation, { inward, P.tipUpM, -P.tipForwardM });
 }
 
+Vec3 Engine::GrabPoint(int hand) const {
+    const HandRaw& hr = fr.h[hand];
+    return V(hr.aimValid ? hr.aimPose.position : hr.gripPose.position);
+}
+
 // Laser pointers: for each controller, the nearest pointable surface it is aimed at.
 void Engine::UpdatePointers() {
     for (int h = 0; h < 2; h++) {

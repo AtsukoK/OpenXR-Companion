@@ -135,7 +135,7 @@ void ScreenMirror::Update() {
             if (onWrist && g == wh) continue; // the arm it sits on can't grab it
             const HandRaw& hr = e.fr.h[g];
             if (!hr.gripValid || !e.cur[g][C_GRIP][F_PRESS] || e.prev[g][C_GRIP][F_PRESS]) continue;
-            if (Len(V(hr.gripPose.position) - c) < e.screen.widthM * 0.6f + 0.08f) {
+            if (Len(e.GrabPoint(g) - c) < e.screen.widthM * 0.6f + 0.08f) {
                 e.StartGrab(GrabTarget::Screen, g, e.screen.pose);
                 break;
             }

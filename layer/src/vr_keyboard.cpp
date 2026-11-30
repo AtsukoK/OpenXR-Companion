@@ -310,7 +310,7 @@ void VrKeyboard::UpdatePlacing() {
         for (int h = 0; h < 2; h++) {
             const HandRaw& hr = e.fr.h[h];
             if (!hr.gripValid || !e.cur[h][C_GRIP][F_PRESS] || e.prev[h][C_GRIP][F_PRESS]) continue;
-            Vec3 l = RotateInv(e.kb.pose.orientation, V(hr.gripPose.position) - V(e.kb.pose.position));
+            Vec3 l = RotateInv(e.kb.pose.orientation, e.GrabPoint(h) - V(e.kb.pose.position));
             if (std::fabs(l.x) < e.kb.widthM / 2 + 0.06f && std::fabs(l.y) < e.kb.heightM / 2 + 0.06f && std::fabs(l.z) < 0.12f) {
                 e.StartGrab(GrabTarget::Keyboard, h, e.kb.pose);
                 return;
@@ -428,7 +428,7 @@ void VrKeyboard::ApplyDock() {
         for (int h = 0; h < 2; h++) {
             const HandRaw& hr = e.fr.h[h];
             if (!hr.gripValid || !e.cur[h][C_GRIP][F_PRESS] || e.prev[h][C_GRIP][F_PRESS]) continue;
-            Vec3 gp = V(hr.gripPose.position);
+            Vec3 gp = e.GrabPoint(h);
             bool isClose = false;
             if (D.mode == DockMode::ScreenOnKeys)
                 isClose = Len(gp - V(e.screen.pose.position)) < e.screen.widthM * 0.6f + 0.08f;

@@ -292,7 +292,7 @@ bool WristPanels::UpdateGrab(int h, XrPosef& pose) {
         if (e.prof->haptics) e.haptics.push_back({ o, e.prof->hapticAmp * 0.6f, 0.015f });
     }
     bool gripJustPressed = isGripHeld && !e.prev[o][C_GRIP][F_PRESS];
-    bool isHandNear = Len(V(hr.gripPose.position) - V(pose.position)) < size * 0.7f + 0.08f;
+    bool isHandNear = Len(e.GrabPoint(o) - V(pose.position)) < size * 0.7f + 0.08f;
     if (e.adjust && !e.grab.Active() && gripJustPressed && isHandNear) e.StartGrab(WristGrab(h), o, pose);
     if (e.grab.target != WristGrab(h)) return false;
 
