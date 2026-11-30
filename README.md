@@ -106,6 +106,9 @@ The bar on the left goes to each part: Overview, Settings, Controllers, All bind
 - **All bindings:** everything in the profile in one searchable list; the search also finds settings.
 - **Modes** (left bar; previously called layers): make buttons do something else while a mode is on, e.g. Combat mode: Y presses K. Turn modes on with a wrist button, a wheel item or a controller button; one mode is on at a time (unless you tick "Can be on together"), and a small badge on the wrist panels and wheel shows which.
 - **"This may need your attention"**: bindings that likely won't do what you expect are marked (Overview, All bindings, the binding itself, the in-headset editor), with a fix or "Looks right".
+- **Wrist panels that always show** (optional, per arm): they hide only when seen from behind, and the laser shows only while you point at or near them.
+- **Show my bindings / Show my presses** (optional): cards around the controllers with what your buttons do right now, and a strip above the wrist panels with what you just pressed.
+- **Steady aim** (optional): extra steady hands while you hold a button, for scopes and long shots.
 - **Click to pick:** next to *Record key*, **⌨ Keyboard…** shows a whole keyboard (and the mouse buttons) to click; next to every controller button, **🎮 Pick…** shows the controllers to click. Easy with a VR pointer on the screen mirror.
 - **Xbox 360 buttons (optional):** *Press an Xbox 360 button* emulates a 360 pad button for games that read one. Only this needs the free [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases/latest); everything else works without it.
 - **Key behaviour:** a key on a controller button acts like the real key (held while you hold the button), or **Toggle** (press once to hold it down, again to let go). On wheels and panels a key is one quick press.

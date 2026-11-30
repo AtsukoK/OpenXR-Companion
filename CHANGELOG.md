@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.3 (2026-11-30)
 
 ### New
 - **Steady aim** (optional): extra steady hands and guns for scopes and long shots. A new action for any button, touch, combo, wheel item or panel button, held or on / off. Settings > Controller offsets has its strength and adds it to a button in one click; the game still gets that button, so it can share the one you aim or hold your breath with. The in-headset menu has both strengths under More settings.
@@ -20,6 +20,10 @@
 - New profiles show the wrist panels within 50° (was 35° / 20°), and steadying of the game's hands and steady aim start at 0.
 - **Calibrating**: the grab ring sits where the controller's laser starts, and that is now the point that grabs (it was in the palm).
 - **Steady the game's hands**: much less shake left at the same setting, with no more lag. Games that read each hand twice per frame (most Unity games) got the second, newer pose with its shake still in it; every pose is steadied now. Back and forth shake no longer counts as moving, and tremor is filtered twice as steeply.
+
+### Updating
+- Your own profiles keep the values they have; the new defaults are for new profiles and settings that were never saved. To get them: steadying of the panels and the screen at 0.5, "view" angles at 50.
+- A profile that uses the new actions (steady aim, show my bindings, show my presses) is not read by older versions.
 
 ## v0.3.2 (2026-11-26)
 
