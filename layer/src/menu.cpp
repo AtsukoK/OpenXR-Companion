@@ -160,7 +160,11 @@ bool LiveHand::operator==(const LiveHand& o) const {
     return kind == o.kind && isClose(trigger, o.trigger) && isClose(grip, o.grip) && isClose(stickX, o.stickX) && isClose(stickY, o.stickY) &&
            shape.innerDeadzone == o.shape.innerDeadzone && shape.outerDeadzone == o.shape.outerDeadzone &&
            shape.directionAngleDeg == o.shape.directionAngleDeg && shape.ignoreOutside == o.shape.ignoreOutside &&
-           shape.ignoreCenter == o.shape.ignoreCenter;
+           shape.ignoreCenter == o.shape.ignoreCenter && shape.driftFilter == o.shape.driftFilter &&
+           shape.autoDeadzone == o.shape.autoDeadzone && shape.thumbOffZero == o.shape.thumbOffZero && shape.smoothing == o.shape.smoothing &&
+           isClose(cleanX, o.cleanX) && isClose(cleanY, o.cleanY) && isClose(gameX, o.gameX) && isClose(gameY, o.gameY) &&
+           (gameX == 0 && gameY == 0) == (o.gameX == 0 && o.gameY == 0) && measure.learned == o.measure.learned &&
+           isClose(measure.offX, o.measure.offX) && isClose(measure.offY, o.measure.offY) && isClose(measure.dead, o.measure.dead);
 }
 
 int MenuMaxFirst(const MenuView& view) {

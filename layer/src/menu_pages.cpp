@@ -449,7 +449,10 @@ MenuPage Home(Engine& e, InGameMenu& m) {
     p.rows.push_back(MenuRow::Heading("Sticks"));
     for (int hand : { 1, 0 }) {
         const StickShape& s = e.prof->sticks[hand];
-        std::string now = s.ChangesGame() || s.directionAngleDeg > 0 ? "deadzones / direction zone set" : "all off";
+        std::string now = s.ChangesGame() ? "deadzones / direction zone set" : "";
+        if (s.driftFilter) now += now.empty() ? "drift filter on" : ", drift filter on";
+        if (s.smoothing > 0) now += now.empty() ? "steadied" : ", steadied";
+        if (now.empty()) now = "all off";
         p.rows.push_back(MenuRow::Link(hand ? "Right stick" : "Left stick", now,
                                        [&e, &m, hand] { m.Push([&e, &m, hand] { return StickOptions(e, m, hand); }); }));
     }
@@ -869,11 +872,11 @@ MenuPage TestControllers(Engine& e, InGameMenu& m) {
 }
 
 // One stick setting at a time, with the stick big and live above it (the sticks don't scroll these pages).
-static MenuPage StickPage(const char* title, int hand) {
+static MenuPage StickPage(const char* title, int hand, int pictureRows = 5) {
     MenuPage p;
     p.title = title;
     p.stickFree = true;
-    p.rows.push_back(MenuRow::Live(LiveKind::Stick, hand, 5));
+    p.rows.push_back(MenuRow::Live(LiveKind::Stick, hand, pictureRows));
     return p;
 }
 
@@ -888,8 +891,29 @@ static MenuRow ShareRow(const char* label, const char* detail, float* field) {
 static MenuPage StickDeadzones(Engine& e, int hand) {
     MenuPage p = StickPage(hand ? "Right stick: deadzones" : "Left stick: deadzones", hand);
     StickShape* s = &e.prof->sticks[hand];
-    p.rows.push_back(ShareRow("Inner deadzone", "Small pushes count as none (stops drift)", &s->innerDeadzone));
+    bool measured = s->driftFilter && s->autoDeadzone;
+    p.rows.push_back(ShareRow("Inner deadzone", measured ? "Not used now: the drift filter's automatic dead zone is on" : "Small pushes count as none (stops drift)",
+                              &s->innerDeadzone));
     p.rows.push_back(ShareRow("Outer deadzone", "Near the edge already counts as full", &s->outerDeadzone));
+    return p;
+}
+
+static MenuPage StickDrift(Engine& e, int hand) {
+    MenuPage p = StickPage(hand ? "Right stick: drift and jitter" : "Left stick: drift and jitter", hand, 4);
+    StickShape* s = &e.prof->sticks[hand];
+    p.rows.push_back(MenuRow::Toggle("Drift filter", "Learns where the stick rests when you let go, and takes that out",
+                                     [s] { return s->driftFilter; }, [s](bool on) { s->driftFilter = on; }));
+    p.rows.push_back(MenuRow::Toggle("Automatic dead zone", "Just big enough for this stick (off: your own Inner deadzone)",
+                                     [s] { return s->autoDeadzone; }, [s](bool on) { s->autoDeadzone = on; }));
+    p.rows.push_back(MenuRow::Toggle("Zero when the thumb is off", "With the drift filter, on controllers that feel your thumb",
+                                     [s] { return s->thumbOffZero; }, [s](bool on) { s->thumbOffZero = on; }));
+    MenuRow smooth = MenuRow::Number("Steady the stick", "Smooths a trembling push; quick moves stay quick",
+                                     [s] { return s->smoothing; }, [s](float v) { s->smoothing = v; }, 0, 1, 0.05f);
+    smooth.scale = 100;
+    smooth.unit = "%";
+    smooth.atMin = "off";
+    p.rows.push_back(smooth);
+    p.rows.push_back(MenuRow::Button("Learn again", "Then let go of the stick for a second", [&e, hand] { e.stickFilter[hand].Relearn(); }));
     return p;
 }
 
@@ -925,6 +949,8 @@ MenuPage StickOptions(Engine& e, InGameMenu& m, int hand) {
     MenuPage p = StickPage(hand ? "Right stick" : "Left stick", hand);
     p.rows.push_back(MenuRow::Link("Deadzones", "What the game sees: drift and the edge",
                                    [&e, &m, hand] { m.Push([&e, hand] { return StickDeadzones(e, hand); }); }));
+    p.rows.push_back(MenuRow::Link("Drift and jitter", "Learns the drift by itself, steadies a trembling push",
+                                   [&e, &m, hand] { m.Push([&e, hand] { return StickDrift(e, hand); }); }));
     p.rows.push_back(MenuRow::Link("Directions", "Direction zone (straighten the stick) and how far a push counts",
                                    [&e, &m, hand] { m.Push([&e, hand] { return StickDirections(e, hand); }); }));
     p.rows.push_back(MenuRow::Link("Bindings", "Click, push, double flick...",

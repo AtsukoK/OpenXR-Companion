@@ -626,6 +626,11 @@ static std::shared_ptr<Profile> ParseProfile(const json& j) {
             Get(k, "direction_angle", s.directionAngleDeg);
             Get(k, "ignore_outside", s.ignoreOutside);
             Get(k, "ignore_center", s.ignoreCenter);
+            Get(k, "drift_filter", s.driftFilter);
+            Get(k, "auto_deadzone", s.autoDeadzone);
+            Get(k, "thumb_off_zero", s.thumbOffZero);
+            Get(k, "smoothing", s.smoothing);
+            s.smoothing = std::clamp(s.smoothing, 0.f, 1.f);
             s.ignoreCenter = std::clamp(s.ignoreCenter, 0.f, 0.95f);
             s.innerDeadzone = std::clamp(s.innerDeadzone, 0.f, 0.9f);
             s.outerDeadzone = std::clamp(s.outerDeadzone, 0.f, 0.9f);
@@ -1112,12 +1117,16 @@ bool SaveMenuEdits(Profile& p, std::string& err) {
         const char* hands[2] = { "left", "right" };
         for (int h = 0; h < 2; h++) {
             const StickShape& s = p.sticks[h];
-            if (!s.ChangesGame() && s.directionAngleDeg <= 0) continue; // all off: not written
+            if (!s.ChangesGame() && !s.Filters()) continue; // all off: not written
             sticks[hands[h]] = { { "inner_deadzone", r2(s.innerDeadzone) },
                                  { "outer_deadzone", r2(s.outerDeadzone) },
                                  { "direction_angle", std::round(s.directionAngleDeg) } };
             if (s.ignoreOutside) sticks[hands[h]]["ignore_outside"] = true;
             if (s.ignoreCenter > 0) sticks[hands[h]]["ignore_center"] = r2(s.ignoreCenter);
+            if (s.driftFilter) sticks[hands[h]]["drift_filter"] = true;
+            if (!s.autoDeadzone) sticks[hands[h]]["auto_deadzone"] = false;
+            if (!s.thumbOffZero) sticks[hands[h]]["thumb_off_zero"] = false;
+            if (s.smoothing > 0) sticks[hands[h]]["smoothing"] = r2(s.smoothing);
         }
         if (sticks.empty())
             j.erase("sticks");

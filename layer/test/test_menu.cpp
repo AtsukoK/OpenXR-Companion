@@ -181,6 +181,31 @@ void TestInGameMenu() {
     f.h[1].sy = 0.f;
     d.Step(0.1);
     d.Press(MenuPart::Back);
+    // Drift and jitter: switched on, shown live.
+    CHECK(d.PressRow("Drift and jitter") && e.menuView.title == "Right stick: drift and jitter", "menu: the stick's drift page");
+    CHECK(d.Row("Learn again") >= 0, "menu: the drift page shows every row without scrolling");
+    d.PressRow("Drift filter");
+    CHECK(p->sticks[1].driftFilter, "menu: the drift filter switches on");
+    f.h[1].st = true;
+    d.Step(0.2);
+    f.h[1].st = false;
+    f.h[1].sx = 0.16f;
+    f.h[1].sy = -0.07f;
+    d.Step(3);
+    const LiveHand& drift = e.menuView.live[1];
+    CHECK(drift.measure.learned && std::fabs(drift.stickX - 0.16f) < 0.01f && drift.gameX == 0.f && drift.gameY == 0.f,
+          "menu: the live stick shows the drift and that the game gets no push");
+    f.h[1].st = true;
+    f.h[1].sx = 0.5f;
+    f.h[1].sy = 0.6f;
+    d.Step(0.3);
+    SaveMenuPicture(e, *p, L"menu_stick_drift.png");
+    f.h[1].st = false;
+    f.h[1].sx = f.h[1].sy = 0.f;
+    p->sticks[1].driftFilter = false;
+    d.Step(1.5);
+    e.menuSaveRequested = false;
+    d.Press(MenuPart::Back);
     CHECK(d.Press(MenuPart::Back) && e.menuView.title.rfind("Edit bindings", 0) == 0, "menu: Back returns to the home page");
 
     // A new binding: press the button, then type the key on the VR keyboard.
@@ -482,6 +507,9 @@ void TestMenuSave() {
     ParseInput("left.trigger", added.action.target);
     p->bindings.push_back(added);
     p->sticks[1].innerDeadzone = 0.12f;
+    p->sticks[0].driftFilter = true; // nothing else set on this stick
+    p->sticks[0].smoothing = 0.35f;
+    p->sticks[0].autoDeadzone = p->sticks[0].thumbOffZero = false;
     bool ok = SaveMenuEdits(*p, err);
     std::ifstream back(file, std::ios::binary);
     std::stringstream bs;
@@ -489,6 +517,9 @@ void TestMenuSave() {
     auto q = ParseProfileText(bs.str(), err);
     CHECK(ok && q && q->bindings.size() == 2, ("menu save: written, deleted binding gone, new one added " + err).c_str());
     if (!q || q->bindings.size() != 2) return;
+    CHECK(q->sticks[0].driftFilter && std::fabs(q->sticks[0].smoothing - 0.35f) < 1e-4f && !q->sticks[0].autoDeadzone && !q->sticks[0].thumbOffZero &&
+              !q->sticks[1].Filters() && q->sticks[1].autoDeadzone,
+          "menu save: the drift filter is written, per stick");
     CHECK(q->bindings[0].action.keys == "F" && q->bindings[0].action.mode == ActMode::Hold && !q->bindings[0].enabled,
           "menu save: the menu's changes are in the file");
     CHECK(q->bindings[0].layers.size() == 1 && q->bindings[0].tapMs == 222 && q->bindings[0].action.tapMs == 90,

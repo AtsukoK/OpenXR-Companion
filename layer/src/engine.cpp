@@ -885,8 +885,39 @@ void Engine::UpdateGamepad() {
     if (!err.empty()) Toast(err, 6);
 }
 
+void Engine::UpdateStickFilters(const Frame& f) {
+    double dt = stickFilterAt > 0 ? f.t - stickFilterAt : 0;
+    stickFilterAt = f.t;
+    for (int h = 0; h < 2; h++) {
+        const HandRaw& r = f.h[h];
+        stickX[h] = r.sx;
+        stickY[h] = r.sy;
+        if (prof) stickFilter[h].Update(r.sx, r.sy, r.st, r.sc, r.gripValid || r.aimValid, dt, prof->sticks[h]);
+    }
+    if (!prof || f.t - stickFilterLog < 30) return;
+    stickFilterLog = f.t;
+    for (int h = 0; h < 2; h++) {
+        const StickMeasure& m = stickFilter[h].Measured();
+        if (prof->sticks[h].Filters())
+            Log("stick filter %s: %s, rests at %+.3f %+.3f, noise %.4f, dead zone %.3f, touch sensor %s", h ? "right" : "left",
+                m.learned ? "learned" : "not learned yet", m.offX, m.offY, m.noise, m.dead, m.sensor ? "used" : "not used");
+    }
+}
+
+void Engine::GameStick(int hand, float& x, float& y) const {
+    StickShape s = prof->sticks[hand];
+    // (our own reading is empty while the game's isn't: leave the game's stick alive)
+    bool haveOurs = stickX[hand] != 0.f || stickY[hand] != 0.f || x * x + y * y < 0.05f * 0.05f;
+    if (s.Filters() && haveOurs) {
+        x = stickFilter[hand].X();
+        y = stickFilter[hand].Y();
+        if (s.driftFilter && s.autoDeadzone) s.innerDeadzone = 0; // the measured one is already in
+    }
+    ShapeStick(s, x, y);
+}
+
 void Engine::Update(const Frame& f) {
-    for (int h = 0; h < 2; h++) { stickX[h] = f.h[h].sx; stickY[h] = f.h[h].sy; }
+    UpdateStickFilters(f);
     if (!Active()) {
         memset(blockOut, 0, sizeof(blockOut));
         for (auto& h : ovOut)
@@ -895,6 +926,11 @@ void Engine::Update(const Frame& f) {
         return;
     }
     fr = f;
+    for (int h = 0; h < 2; h++)
+        if (prof->sticks[h].Filters()) { // bindings, wheels, scrolling: the clean stick too
+            fr.h[h].sx = stickFilter[h].X();
+            fr.h[h].sy = stickFilter[h].Y();
+        }
     now = f.t;
     // Pointer correction: turn the aim ray down and move its start toward the index finger.
     // Done once here so the wheel, keyboard, wrist panels and lasers all use the same ray.

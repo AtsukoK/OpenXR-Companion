@@ -251,7 +251,7 @@ public class PartPanel : StackPanel
     {
         var stick = (hand == 0 ? profile.Sticks?.Left : profile.Sticks?.Right) ?? new StickModel();
         var zones = new StickZonesView { Margin = new Thickness(24, 0, 0, 0) };
-        void Redraw() => zones.ShowZones(stick.InnerDeadzone, stick.OuterDeadzone, stick.DirectionAngle, profile.Thresholds?.StickOn ?? 0.7f, stick.IgnoreOutside, stick.IgnoreCenter);
+        void Redraw() => zones.ShowZones(stick.DriftFilter && stick.AutoDeadzone ? 0 : stick.InnerDeadzone, stick.OuterDeadzone, stick.DirectionAngle, profile.Thresholds?.StickOn ?? 0.7f, stick.IgnoreOutside, stick.IgnoreCenter);
         void SaveStick()
         {
             var keep = stick.IsOff ? null : stick;
@@ -275,7 +275,29 @@ public class PartPanel : StackPanel
             };
             return n;
         }
+        CheckBox Check(string text, Func<bool> get, Action<bool> set)
+        {
+            var c = new CheckBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 360 }, IsChecked = get() };
+            c.IsCheckedChanged += (s, e) =>
+            {
+                bool v = c.IsChecked == true;
+                if (v == get()) return; // only a real change
+                set(v);
+                SaveStick();
+                Redraw();
+            };
+            return c;
+        }
         var f = new Form { LabelWidth = 200 };
+        var autoDead = Check("Automatic dead zone (measured on your stick)", () => stick.AutoDeadzone, v => stick.AutoDeadzone = v);
+        var thumbOff = Check("No push while your thumb is off the stick", () => stick.ThumbOffZero, v => stick.ThumbOffZero = v);
+        autoDead.IsEnabled = thumbOff.IsEnabled = stick.DriftFilter;
+        f.AddRow("Drift", Check("Drift filter", () => stick.DriftFilter, v => { stick.DriftFilter = v; autoDead.IsEnabled = thumbOff.IsEnabled = v; }),
+            "Learns where the stick rests while you don't touch it and takes that out, for the game and for your bindings. It learns again in every game session, so it follows a stick that gets worse. The in-headset menu (Sticks) shows it live.");
+        f.AddRow("", autoDead, "Just big enough for this stick's wandering and jitter, instead of the inner deadzone below.");
+        f.AddRow("", thumbOff, "On controllers that feel your thumb (Touch, Index, Steam Frame). Turn it off if you push the stick with something the sensor doesn't feel, like a glove.");
+        f.AddRow("Steady the stick (%)", Number(100, () => stick.Smoothing * 100, v => stick.Smoothing = v / 100f),
+            "Smooths small trembling while you push (a shaky thumb or a worn stick); quick moves stay quick. Works without the drift filter too. 0 = off.");
         f.AddRow("Inner deadzone (%)", Number(90, () => stick.InnerDeadzone * 100, v => stick.InnerDeadzone = v / 100f),
             "What the game sees: pushes smaller than this count as none (stops drift). The rest is stretched, so the stick still reaches full at the edge. 10 to 15 is typical.");
         f.AddRow("Outer deadzone (%)", Number(90, () => stick.OuterDeadzone * 100, v => stick.OuterDeadzone = v / 100f),

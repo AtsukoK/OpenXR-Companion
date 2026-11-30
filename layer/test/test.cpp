@@ -11,6 +11,7 @@ void TestKeySequences();
 void TestQuickBindings();
 void TestHoldOnlyQuickBinding();
 void TestStickOptions();
+void TestStickFilter();
 void TestSetupPositions();
 void TestGrabHints();
 void TestModes();
@@ -2937,6 +2938,7 @@ int main(int argc, char** argv) {
     TestQuickBindings();
     TestHoldOnlyQuickBinding();
     TestStickOptions();
+    TestStickFilter();
     TestSetupPositions();
     TestGrabHints();
     TestModes();

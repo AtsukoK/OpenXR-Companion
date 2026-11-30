@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Stick drift filter** (per stick, off by default): learns where the stick rests while you don't touch it (the thumb sensor on Touch, Index and Steam Frame controllers; a still stick on others) and takes that out, with a dead zone just big enough for that stick. Every edge is still a full push. For the game and for your bindings, wheels and scrolling. Thumb off the stick = no push at all.
+- **Steady the stick** (per stick, off by default): smooths small trembling while you push; quick moves stay quick.
+  - Both are in the stick options of the editor and the in-headset menu (Sticks > Drift and jitter), which shows the drift, the measured dead zone and what the game gets, live.
+
 ## v0.3.3 (2026-11-30)
 
 ### New

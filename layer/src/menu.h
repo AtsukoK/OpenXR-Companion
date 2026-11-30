@@ -5,6 +5,7 @@
 // A page is a list of rows. Each row knows how to show and change its own value through small functions, so a
 // page can be built straight from the profile and its edits go straight back into it. To add a part of the app to
 // the menu: write a page builder (menu_pages.cpp) and link to it from the home page.
+#include "stick_filter.h"
 #include "common.h"
 #include "controller_art.h"
 #include "config.h"
@@ -159,6 +160,8 @@ struct LiveHand {
     ControllerKind kind = ControllerKind::Unknown;
     bool press[C_COUNT]{}, touch[C_COUNT]{};
     float trigger = 0, grip = 0, stickX = 0, stickY = 0;
+    float cleanX = 0, cleanY = 0, gameX = 0, gameY = 0; // after the stick filter; what the game gets
+    StickMeasure measure;                               // the stick's drift and jitter
     StickShape shape; // this hand's stick options
     bool operator==(const LiveHand& o) const;
 };

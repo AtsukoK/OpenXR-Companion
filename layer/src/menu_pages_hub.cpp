@@ -178,7 +178,7 @@ MenuPage Main(Engine& e, InGameMenu& m) {
         std::to_string(nWheels) + (nWheels == 1 ? " wheel" : " wheels") + ": buttons, what opens them, look",
         "Left: " + wristWord(0) + ", right: " + wristWord(1),
         modeNow.empty() ? std::string("None on now. Turn one on: buttons do something else") : "Now: " + modeNow,
-        "Deadzones, straight directions, test",
+        "Drift, deadzones, straight directions",
         std::to_string(nBindings) + " on: the full list, add one",
         "Laser, haptics, offsets, mirror...",
     };
@@ -863,6 +863,8 @@ MenuPage Sticks(Engine& e, InGameMenu& m) {
         std::string d;
         if (s.innerDeadzone > 0) d += "inner deadzone " + std::to_string((int)std::lround(s.innerDeadzone * 100)) + "%  ";
         if (s.directionAngleDeg > 0) d += "direction zone " + std::to_string((int)s.directionAngleDeg) + "\xC2\xB0";
+        if (s.driftFilter) d += std::string(d.empty() ? "" : "  ") + "drift filter";
+        if (s.smoothing > 0) d += std::string(d.empty() ? "" : "  ") + "steadied";
         return d.empty() ? std::string("All off") : d;
     };
     p.rows.push_back(MenuRow::Tiles({ "Left stick", "Right stick" }, { word(0), word(1) },

@@ -1,3 +1,10 @@
+# RESUME HERE (2026-11-30, later): branch stick-drift-filter (on main v0.3.3; local, not pushed), untested in headset
+Stick drift filter + smoothing: layer/src/stick_filter.* (one per hand, once per frame in Engine::UpdateStickFilters, always
+measuring; StickShape decides whether it is used). Engine::GameStick = what the game gets; fr.h[].sx/sy are the clean values when
+on, stickX/stickY stay raw. Differs from STICK_DRIFT_DESIGN.md (Dist4): dead zone from the spread of rest positions + noise,
+stall learning only under 0.2 / 1 s still, sensor distrusted when it misses a 0.5 push or only comes with the click, full push
+kept at every edge, smoothing opens on distance instead of speed. Constants at the top of stick_filter.cpp. Log line each 30 s.
+
 # RELEASED v0.3.3 as Latest (2026-11-30): always show, show my bindings / presses, steady aim, one-step calibration, mirror clicks.
 origin/main dc85e4e+, tag v0.3.3, zip sha256 bf80965d..., pushed from branch wrist-always-show (fast-forward). Fixes go out as v0.3.4.
 Screen mirror steadying default is 0.5 since 30dfb69. The "not pushed" in the sections below is from before this release.

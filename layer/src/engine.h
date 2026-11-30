@@ -1,4 +1,5 @@
 #pragma once
+#include "stick_filter.h"
 #include "config.h"
 #include "wrist_panels.h"
 #include "screen_mirror.h"
@@ -247,6 +248,8 @@ public:
     void SetProfile(std::shared_ptr<Profile> p);
     void Reset();
     void Update(const Frame& f);
+    void UpdateStickFilters(const Frame& f);
+    double stickFilterAt = 0, stickFilterLog = 0;
     float stickX[2]{}, stickY[2]{}; // each hand's stick this frame, as read (straightening a single-axis game action)
     bool Active() const { return prof && prof->enabled; }
     std::shared_ptr<Profile> prof;
@@ -256,6 +259,9 @@ public:
     const Override& Ov(int hand, int comp) const { return ovOut[hand][comp]; } // pushed into the game by a binding
     // The game's stick shaping for a hand (a copy: callers keep it for the call).
     StickShape StickShapeOf(int hand) const { return prof->sticks[hand]; }
+    // The hand's stick as the game should get it, from what the runtime gave the game.
+    void GameStick(int hand, float& x, float& y) const;
+    StickFilter stickFilter[2];
     // The pose the game's grip (kind 0) or aim (kind 1) space of a hand is moved by; false = leave it.
     bool OffsetPose(int hand, int kind, XrPosef& out) const;
     bool SteadyAimOn() const { return steadyAim.On(); } // extra steadying for long shots

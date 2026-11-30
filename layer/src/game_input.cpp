@@ -224,9 +224,9 @@ void GameInputFilter::Filter(const Engine& eng, XrAction a, XrPath sub, XrTime n
         if (int h = StickHand(eng, a, sub, &axis); h >= 0 && (axis == InputFeature::X || axis == InputFeature::Y)) {
             const StickShape& sh = eng.StickShapeOf(h);
             LogStickAction(a, sub, "on/off", h, axis, sh.directionAngleDeg > 0);
-            if (sh.directionAngleDeg > 0) {
+            if ((sh.directionAngleDeg > 0 || sh.Filters()) && (eng.stickX[h] != 0.f || eng.stickY[h] != 0.f || !sh.Filters())) {
                 float x = eng.stickX[h], y = eng.stickY[h];
-                ShapeStick(sh, x, y);
+                eng.GameStick(h, x, y);
                 if ((axis == InputFeature::X ? x : y) == 0.f) st.currentState = XR_FALSE;
             }
         }
@@ -283,10 +283,11 @@ void GameInputFilter::Filter(const Engine& eng, XrAction a, XrPath sub, XrTime n
         if (int h = StickHand(eng, a, sub, &axis); h >= 0) {
             const StickShape& sh = eng.StickShapeOf(h);
             LogStickAction(a, sub, "number", h, axis, sh.directionAngleDeg > 0);
-            if (sh.directionAngleDeg > 0 && (axis == InputFeature::X || axis == InputFeature::Y)) {
-                // straightened with the whole stick: up and a little right gives this x axis 0, not a small turn
+            if ((sh.directionAngleDeg > 0 || (sh.Filters() && st.isActive)) && (axis == InputFeature::X || axis == InputFeature::Y)) {
+                // with the whole stick: up and a little right gives this x axis 0, not a small turn
                 float x = eng.stickX[h], y = eng.stickY[h];
-                ShapeStick(sh, x, y);
+                if (sh.Filters() && x == 0.f && y == 0.f) (axis == InputFeature::X ? x : y) = st.currentState; // no reading of our own
+                eng.GameStick(h, x, y);
                 st.currentState = axis == InputFeature::X ? x : y;
             } else
                 st.currentState = ShapeStickAxis(sh, st.currentState);
@@ -306,7 +307,7 @@ void GameInputFilter::Filter(const Engine& eng, XrAction a, XrPath sub, XrTime n
         if (int h = StickHand(eng, a, sub); h >= 0) {
             LogStickAction(a, sub, "x+y", h, InputFeature::Vector, eng.StickShapeOf(h).directionAngleDeg > 0);
             float rx = st.currentState.x, ry = st.currentState.y;
-            ShapeStick(eng.StickShapeOf(h), st.currentState.x, st.currentState.y);
+            if (st.isActive || !eng.StickShapeOf(h).Filters()) eng.GameStick(h, st.currentState.x, st.currentState.y);
             // 10 s summary per hand: does the game read this stick, and does the zone straighten it?
             static XrTime since[2] = { 0, 0 };
             static int reads[2], pushed[2], straightened[2];

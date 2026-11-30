@@ -127,6 +127,8 @@ Many games put jump on right-stick up, crouch on down and turning on left / righ
 
 | Setting | What it does |
 |---|---|
+| **Drift filter** | Learns where your stick rests while you don't touch it, takes that out, and measures its own dead zone. Learned again in every session. |
+| **Steady the stick** | Smooths small trembling while you push; quick moves stay quick. |
 | **Inner deadzone** | Pushes smaller than this give the game nothing (stops drift). |
 | **Outer deadzone** | The last part toward the edge already counts as fully pushed. |
 | **Direction zone (°)** | A push within this many degrees of up, down, left or right becomes exactly that direction **for the game**: forward with a lean is a clean jump, no turn. |
@@ -247,7 +249,7 @@ Everything can be set in the editor; this is for people who prefer the files. Th
 - **Chords:** `left.grip+right.b` = hold left grip, then press B.
 - **Gestures:** `press`, `tap`, `hold` (after `hold_ms`), `double_tap`, `while_held`, `double_tap_hold`.
 - **Actions:** `key` (`keys`, `mode` tap/toggle), `sequence` (`steps`), `xr_input` (`target`), `wheel`, `back`, `close`, `layer`, `reload`, `page`, `keyboard`, `adjust`, `screen`, `controller_offsets`, `steady_aim`, `binding_labels`, `press_feed` (`mode` hold/toggle/on/off), `headset_mirror`, `settings_menu`.
-- **Sticks:** `"sticks": { "right": { "inner_deadzone": 0.1, "outer_deadzone": 0, "direction_angle": 25, "ignore_outside": true, "ignore_center": 0.3 } }`. All 0 / false (off) when left out.
+- **Sticks:** `"sticks": { "right": { "inner_deadzone": 0.1, "outer_deadzone": 0, "direction_angle": 25, "ignore_outside": true, "ignore_center": 0.3, "drift_filter": true, "smoothing": 0.3 } }`. All 0 / false (off) when left out. With `drift_filter`: `auto_deadzone` and `thumb_off_zero` (both true when left out).
 - **Layers, blocking, confirm modes and placement** work as described in the [v0.2.13 reference](docs/README-v0.2.13-winforms.md#profile-reference-for-editing-the-json-by-hand).
 
 ## Building

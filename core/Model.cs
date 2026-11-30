@@ -199,7 +199,14 @@ public class StickModel
     [JsonPropertyName("ignore_outside"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool IgnoreOutside { get; set; }
     // with ignore outside: pushes shorter than this share give the game nothing (0 = off, the default)
     [JsonPropertyName("ignore_center"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float IgnoreCenter { get; set; }
-    [JsonIgnore] public bool IsOff => InnerDeadzone <= 0 && OuterDeadzone <= 0 && DirectionAngle <= 0;
+    // the layer's stick_filter.h: drift learned and taken out, jitter smoothed (written only when not the default)
+    [JsonPropertyName("drift_filter"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool DriftFilter { get; set; }
+    [JsonPropertyName("auto_deadzone"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? AutoDeadzoneSaved { get; set; }
+    [JsonPropertyName("thumb_off_zero"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? ThumbOffZeroSaved { get; set; }
+    [JsonPropertyName("smoothing"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float Smoothing { get; set; }
+    [JsonIgnore] public bool AutoDeadzone { get => AutoDeadzoneSaved ?? true; set => AutoDeadzoneSaved = value ? null : false; }
+    [JsonIgnore] public bool ThumbOffZero { get => ThumbOffZeroSaved ?? true; set => ThumbOffZeroSaved = value ? null : false; }
+    [JsonIgnore] public bool IsOff => InnerDeadzone <= 0 && OuterDeadzone <= 0 && DirectionAngle <= 0 && !DriftFilter && Smoothing <= 0;
 }
 
 public class SticksModel

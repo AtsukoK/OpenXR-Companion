@@ -1161,18 +1161,28 @@ static void DrawLiveStick(Graphics& g, const RectF& box, int hand, const LiveHan
         band.AddEllipse(RectF(c.X - ir, c.Y - ir, 2 * ir, 2 * ir));
         g.FillPath(&full, &band);
     }
-    if (s.innerDeadzone > 0) {
+    bool autoDead = s.driftFilter && s.autoDeadzone;
+    const StickMeasure& m = live.measure;
+    if (autoDead) { // the measured one, around where the stick rests
+        float ir = r * m.dead, ox = c.X + m.offX * r, oy = c.Y - m.offY * r;
+        g.FillEllipse(&dead, ox - ir, oy - ir, 2 * ir, 2 * ir);
+    } else if (s.innerDeadzone > 0) {
         float ir = r * s.innerDeadzone;
         g.FillEllipse(&dead, c.X - ir, c.Y - ir, 2 * ir, 2 * ir);
     }
     Pen edge(Color(0xFF59616C), 2.f);
     g.DrawEllipse(&edge, circle);
-    float gx = live.stickX, gy = live.stickY;
-    ShapeStick(s, gx, gy);
+    float gx = live.gameX, gy = live.gameY;
     SolidBrush white{ Color(0xFFFFFFFF) }, game{ Color(Accent) };
     float dot = std::max(8.f, d * 0.07f);
     g.FillEllipse(&white, c.X + live.stickX * r - dot / 2, c.Y - live.stickY * r - dot / 2, dot, dot);
-    if (s.ChangesGame()) {
+    if (s.driftFilter && m.learned) { // where the stick rests
+        Pen cross(Color(0xFFF08C1E), 2.f);
+        float ox = c.X + m.offX * r, oy = c.Y - m.offY * r;
+        g.DrawLine(&cross, ox - 6, oy, ox + 6, oy);
+        g.DrawLine(&cross, ox, oy - 6, ox, oy + 6);
+    }
+    if (s.ChangesGame() || s.Filters()) {
         Pen gameRing(Color(Accent), 3.f);
         g.DrawEllipse(&gameRing, c.X + gx * r - dot * 0.8f, c.Y - gy * r - dot * 0.8f, dot * 1.6f, dot * 1.6f);
     }
@@ -1181,17 +1191,25 @@ static void DrawLiveStick(Graphics& g, const RectF& box, int hand, const LiveHan
     const float axes[4][2] = { { 0, 1 }, { 1, 0 }, { 0, -1 }, { -1, 0 } };
     std::string counting = "none";
     for (int i = 0; i < 4; i++)
-        if (live.stickX * axes[i][0] + live.stickY * axes[i][1] > stickOn && InDirectionZone(s, live.stickX, live.stickY, axes[i][0], axes[i][1]))
+        if (live.cleanX * axes[i][0] + live.cleanY * axes[i][1] > stickOn && InDirectionZone(s, live.cleanX, live.cleanY, axes[i][0], axes[i][1]))
             counting = dirs[i];
-    wchar_t lines[3][80];
+    wchar_t lines[4][80];
     swprintf(lines[0], 80, L"Stick:  %+.2f, %+.2f", live.stickX, live.stickY);
     swprintf(lines[1], 80, L"Game sees:  %+.2f, %+.2f", gx, gy);
     swprintf(lines[2], 80, L"Direction:  %hs", counting.c_str());
+    int count = 3;
+    if (s.driftFilter) {
+        count = 4;
+        if (m.learned)
+            swprintf(lines[3], 80, L"Drift:  %.0f%%   Dead zone:  %.0f%%", std::hypot(m.offX, m.offY) * 100, m.dead * 100);
+        else
+            swprintf(lines[3], 80, L"Drift:  let go of the stick...");
+    }
     SolidBrush text{ Color(Text) }, sub{ Color(SubText) };
     StringFormat left;
     left.SetLineAlignment(StringAlignmentCenter);
-    float tx = box.X + box.Width * 0.56f, lineH = box.Height / 4;
-    for (int i = 0; i < 3; i++)
+    float tx = box.X + box.Width * 0.56f, lineH = box.Height / (count + 1);
+    for (int i = 0; i < count; i++)
         g.DrawString(lines[i], -1, font, RectF(tx, box.Y + lineH * (i + 0.4f), box.Width * 0.44f, lineH), &left, i == 0 ? &text : &sub);
     (void)hand;
 }

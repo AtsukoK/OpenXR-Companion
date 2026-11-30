@@ -14,6 +14,8 @@
 //   stick only ever gives a clean up, down, left or right (a jump on up never turns, however you lean).
 // - Ignore center (with ignore outside): pushes shorter than this share give the game nothing either, so only
 //   firm, straight pushes reach it. 0 = off (the default). Its own setting, apart from "Direction counts at".
+// - Drift filter and smoothing (stick_filter.h): the stick is cleaned before all of the above, for the game and for
+//   our own use. With the automatic dead zone the measured one takes the place of the inner deadzone.
 #include <cmath>
 
 struct StickShape {
@@ -22,6 +24,11 @@ struct StickShape {
     float directionAngleDeg = 0; // 0 = off, else 5 .. 45
     bool ignoreOutside = false;  // with a direction zone: diagonals give the game no push at all
     float ignoreCenter = 0;      // ignore outside: pushes shorter than this share give no push either (0 = off)
+    bool driftFilter = false;    // take the learned rest position out
+    bool autoDeadzone = true;    // drift filter: the measured dead zone instead of innerDeadzone
+    bool thumbOffZero = true;    // drift filter: thumb off the stick (touch sensor) = no push
+    float smoothing = 0;         // 0 = off .. 1: jitter while pushing, also without the drift filter
+    bool Filters() const { return driftFilter || smoothing > 0; }
     bool ChangesGame() const { return innerDeadzone > 0 || outerDeadzone > 0 || directionAngleDeg > 0; }
 };
 

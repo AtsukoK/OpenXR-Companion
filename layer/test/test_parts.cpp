@@ -687,6 +687,191 @@ void TestStickOptions() {
     CHECK(!e.IsOn(sprintLayer), "sticks: letting the stick back ends it");
 }
 
+// The drift filter and stick smoothing: on made-up sticks with drift, noise and a touch sensor, then through the engine.
+void TestStickFilter() {
+    unsigned seed = 7;
+    auto noise = [&](float size) { // -size .. size
+        seed = seed * 1664525u + 1013904223u;
+        return ((seed >> 8 & 0xFFFF) / 32767.5f - 1.f) * size;
+    };
+    const float dt = 1 / 90.f;
+    StickShape on;
+    on.driftFilter = true;
+    struct Stick {
+        StickFilter f;
+        bool touched = false, clicked = false;
+    };
+    auto run = [&](Stick& k, const StickShape& s, float x, float y, float secs, float jitter, float* most = nullptr) {
+        for (float t = 0; t < secs; t += dt) {
+            k.f.Update(x + noise(jitter), y + noise(jitter), k.touched, k.clicked, true, dt, s);
+            if (most) *most = std::max(*most, std::hypot(k.f.X(), k.f.Y()));
+        }
+    };
+    auto hold = [&](Stick& k, const StickShape& s, float x, float y, float secs, float jitter) {
+        k.touched = true;
+        run(k, s, x, y, secs, jitter);
+        k.touched = false;
+    };
+    { // a touch sensor
+        Stick k;
+        hold(k, on, 0.12f, 0.f, 0.3f, 0.005f);
+        run(k, on, 0.12f, 0.f, 0.1f, 0.005f);
+        float most = 0;
+        run(k, on, 0.12f, 0.f, 3.f, 0.005f, &most);
+        const StickMeasure& m = k.f.Measured();
+        CHECK(most == 0.f, "stick filter: drift with the thumb off gives exactly no push");
+        CHECK(m.learned && m.sensor && std::fabs(m.offX - 0.12f) < 0.01f && std::fabs(m.offY) < 0.01f, "stick filter: the drift is learned within 3 s");
+        CHECK(m.dead >= 0.05f && m.dead < 0.1f, "stick filter: a quiet stick gets a small automatic dead zone");
+        most = 0;
+        k.touched = true;
+        run(k, on, 0.12f, 0.f, 1.f, 0.005f, &most);
+        CHECK(most == 0.f, "stick filter: a thumb resting on the drifting stick gives no push");
+        for (auto [x, y] : { std::pair{ 1.f, 0.f }, { -1.f, 0.f }, { 0.f, 1.f }, { 0.f, -1.f } }) {
+            run(k, on, x, y, 0.1f, 0);
+            CHECK(std::hypot(k.f.X(), k.f.Y()) > 0.99f, "stick filter: every edge is still a full push");
+        }
+        run(k, on, 0.f, 0.3f, 20.f, 0.002f);
+        CHECK(std::fabs(m.offX - 0.12f) < 0.01f && std::fabs(m.offY) < 0.01f && k.f.Y() > 0.15f, "stick filter: a slow push held for 20 s isn't learned as drift");
+        k.touched = false;
+        k.f.Update(0.f, 0.3f, false, false, true, dt, on);
+        CHECK(k.f.Y() > 0.1f, "stick filter: one frame without touch doesn't cut a push");
+        run(k, on, 0.f, 1.f, 0.3f, 0);
+        CHECK(k.f.Y() > 0.9f && !m.sensor, "stick filter: a full push the sensor doesn't feel still counts (the sensor isn't trusted)");
+    }
+    { // the drift changes: followed, and the dead zone comes back down
+        Stick k;
+        hold(k, on, 0.f, 0.f, 0.3f, 0.003f);
+        run(k, on, 0.f, 0.f, 3.f, 0.003f);
+        run(k, on, 0.16f, 0.f, 30.f, 0.003f);
+        CHECK(std::fabs(k.f.Measured().offX - 0.16f) < 0.01f && k.f.Measured().dead < 0.08f, "stick filter: new drift is followed and the dead zone shrinks again");
+    }
+    { // a touch that only comes with the click is no sensor: the stick must stay alive
+        Stick k;
+        run(k, on, 0.f, 0.f, 0.5f, 0.f);
+        k.touched = k.clicked = true;
+        run(k, on, 0.f, 0.f, 0.2f, 0.f);
+        k.touched = k.clicked = false;
+        run(k, on, 0.f, 0.3f, 0.2f, 0.f);
+        CHECK(!k.f.Measured().sensor && k.f.Y() > 0.15f, "stick filter: without a real touch sensor small pushes pass");
+    }
+    { // no sensor: learned while still
+        Stick k;
+        float most = 0;
+        run(k, on, -0.1f, 0.05f, 4.f, 0.004f);
+        run(k, on, -0.1f, 0.05f, 2.f, 0.004f, &most);
+        const StickMeasure& m = k.f.Measured();
+        CHECK(m.learned && std::fabs(m.offX + 0.1f) < 0.01f && std::fabs(m.offY - 0.05f) < 0.01f && most == 0.f, "stick filter: without a sensor it learns from a still stick");
+        run(k, on, 0.6f, 0.f, 10.f, 0.004f);
+        run(k, on, 0.25f, 0.f, 10.f, 0.004f);
+        CHECK(std::fabs(m.offX + 0.1f) < 0.01f && k.f.X() > 0.2f, "stick filter: held pushes are never learned as drift");
+        k.f.Relearn();
+        CHECK(!m.learned && m.offX == 0.f, "stick filter: learn again forgets");
+    }
+    { // the edge of the dead zone doesn't flicker
+        Stick k;
+        hold(k, on, 0, 0, 0.2f, 0);
+        run(k, on, 0, 0, 2.f, 0);
+        k.touched = true;
+        int flips = 0;
+        bool was = false;
+        for (int i = 0; i < 900; i++) {
+            k.f.Update(0.06f + noise(0.008f), 0, true, false, true, dt, on);
+            bool now = k.f.X() != 0.f;
+            flips += now != was;
+            was = now;
+        }
+        CHECK(flips <= 1, "stick filter: noise at the edge of the dead zone doesn't flicker");
+    }
+    { // smoothing
+        StickShape s;
+        s.smoothing = 1;
+        Stick k;
+        run(k, s, 0, 0, 0.5f, 0);
+        run(k, s, 0.f, 1.f, 3.2f * dt, 0);
+        CHECK(k.f.Y() > 0.85f, "stick filter: a flick at full steadying is there within about 4 frames");
+        run(k, s, 0.f, 0.5f, 2.f, 0);
+        CHECK(std::fabs(k.f.Y() - 0.5f) < 0.01f, "stick filter: a held push ends up exactly where it is");
+        float lo = 1, hi = 0;
+        for (int i = 0; i < 270; i++) {
+            k.f.Update(0, 0.5f + 0.03f * std::sin(i * dt * 2 * 3.14159265f * 4), true, false, true, dt, s);
+            if (i > 90) {
+                lo = std::min(lo, k.f.Y());
+                hi = std::max(hi, k.f.Y());
+            }
+        }
+        CHECK(hi - lo < 0.06f / 3, "stick filter: a 4 Hz tremble is cut to less than a third");
+        k.f.Update(0, 0, true, false, true, dt, s);
+        CHECK(k.f.Y() == 0.f, "stick filter: back at the middle is no push at once");
+    }
+    // Through the engine: the game gets the clean stick; off, nothing changes.
+    std::string err;
+    auto p = ParseProfileText(R"JSON({ "sticks": { "right": { "drift_filter": true, "smoothing": 0.4, "thumb_off_zero": false, "inner_deadzone": 0.5 } },
+      "bindings": [ { "name": "Up", "input": "right.thumbstick.up", "gesture": "while_held", "block": "none",
+                      "action": { "type": "layer", "layer": "up", "mode": "hold" } } ] })JSON",
+                              err);
+    CHECK(p && p->sticks[1].driftFilter && p->sticks[1].autoDeadzone && !p->sticks[1].thumbOffZero && p->sticks[1].smoothing == 0.4f && !p->sticks[0].Filters(),
+          ("stick filter: the profile's options read " + err).c_str());
+    if (!p) return;
+    p->sticks[1].smoothing = 0;
+    Engine e;
+    e.SetProfile(p);
+    GameInputFilter gi;
+    gi.SetHandPaths(101, 102);
+    XrAction move = (XrAction)(uintptr_t)95, turn = (XrAction)(uintptr_t)96, snap = (XrAction)(uintptr_t)97;
+    for (int h = 0; h < 2; h++) gi.AddBinding(move, h, C_STICK, InputFeature::Vector);
+    gi.AddBinding(turn, 1, C_STICK, InputFeature::X);
+    gi.AddBinding(snap, 1, C_STICK, InputFeature::X);
+    auto noV = [](XrPath, XrActionStateVector2f&) { return false; };
+    auto noF = [](XrPath, XrActionStateFloat&) { return false; };
+    auto noB = [](XrPath, XrActionStateBoolean&) { return false; };
+    Frame f;
+    f.h[0].gripValid = f.h[1].gripValid = true;
+    auto step = [&](double secs) {
+        for (double end = f.t + secs; f.t < end;) {
+            f.t += 0.011;
+            e.Update(f);
+        }
+    };
+    auto game = [&](XrPath hand, float x, float y, bool active = true) {
+        XrActionStateVector2f v{ XR_TYPE_ACTION_STATE_VECTOR2F };
+        v.isActive = active;
+        v.currentState = { x, y };
+        gi.NewSync();
+        gi.Filter(e, move, hand, 1, v, noV);
+        return v.currentState;
+    };
+    f.h[0].sx = f.h[1].sx = 0.15f;
+    step(4);
+    CHECK(game(102, 0.15f, 0).x == 0.f, "stick filter: the game gets no push from a drifting stick");
+    CHECK(game(101, 0.15f, 0).x == 0.15f, "stick filter: the other stick (off) passes through untouched");
+    XrActionStateFloat n{ XR_TYPE_ACTION_STATE_FLOAT };
+    n.isActive = XR_TRUE;
+    n.currentState = 0.15f;
+    gi.Filter(e, turn, 102, 1, n, noF);
+    CHECK(n.currentState == 0.f, "stick filter: an action on one axis is cleaned too");
+    XrActionStateBoolean b{ XR_TYPE_ACTION_STATE_BOOLEAN };
+    b.isActive = b.currentState = XR_TRUE;
+    gi.Filter(e, snap, 102, 1, b, noB);
+    CHECK(b.currentState == XR_FALSE, "stick filter: an on/off action doesn't fire from drift");
+    f.h[1].sx = 0;
+    f.h[1].sy = 1;
+    step(0.1);
+    Action up;
+    up.type = ActType::Layer;
+    up.layer = "up";
+    auto v = game(102, 0, 1);
+    CHECK(v.y > 0.9f && e.IsOn(up), "stick filter: a full push reaches the game and the bindings");
+    f.h[1].sy = 0.5f;
+    step(0.1);
+    CHECK(game(102, 0, 0.5f).y > 0.3f, "stick filter: the automatic dead zone takes the place of the inner deadzone (50%)");
+    f.h[1].sx = f.h[1].sy = 0;
+    step(0.1);
+    CHECK(game(102, 0, 0.6f).y > 0.1f, "stick filter: no reading of our own: the game's stick stays alive");
+    f.h[1].sy = 1;
+    step(0.1);
+    CHECK(game(102, 0, 0, false).y == 0.f, "stick filter: an inactive action stays at zero");
+}
+
 // The Steam Frame: its own parts in profiles and game paths, and the game's Index / Touch inputs moved onto it.
 void TestSteamFrame() {
     InputId id;

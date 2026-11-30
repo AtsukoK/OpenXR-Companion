@@ -418,8 +418,14 @@ void InGameMenu::UpdateLive() {
         }
         now.trigger = r.trig;
         now.grip = r.grip;
-        now.stickX = r.sx;
-        now.stickY = r.sy;
+        now.stickX = e.stickX[h];
+        now.stickY = e.stickY[h];
+        now.cleanX = r.sx;
+        now.cleanY = r.sy;
+        now.gameX = now.stickX;
+        now.gameY = now.stickY;
+        e.GameStick(h, now.gameX, now.gameY);
+        now.measure = e.stickFilter[h].Measured();
         now.shape = e.StickShapeOf(h);
         if (!(now == v.live[h])) {
             v.live[h] = now;
