@@ -1,3 +1,7 @@
+# RELEASED v0.3.3 as Latest (2026-11-30): always show, show my bindings / presses, steady aim, one-step calibration, mirror clicks.
+origin/main dc85e4e+, tag v0.3.3, zip sha256 bf80965d..., pushed from branch wrist-always-show (fast-forward). Fixes go out as v0.3.4.
+Screen mirror steadying default is 0.5 since 30dfb69. The "not pushed" in the sections below is from before this release.
+
 # RESUME HERE (2026-11-30): branch wrist-always-show (on live-bindings; local, not pushed), untested in headset
 Wrist panels: profile key wrist_left/right "show": look (default) | always (WristShow in config.h). Always = visible unless
 seen from behind (wrist_panels.cpp UpdateAlwaysVisible, no buzz / log), no look / distance / delay rule. WristView::pointedAt
