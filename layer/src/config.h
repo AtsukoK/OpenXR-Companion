@@ -347,7 +347,7 @@ struct ScreenStyle {
     bool refocus = true;                   // give the game its window back after clicking on the desktop
     int holdMs = 300;                      // a press shorter than this is a click, longer a hold (0 = like a mouse button)
     float barScale = 0.7f;                 // size of the button bar under the screen
-    float smoothing = 0.f;                 // steady the screen against shaky hands (0 = off .. 1 = strongest)
+    float smoothing = 0.5f;                // steady the screen against shaky hands (0 = off .. 1 = strongest)
 };
 
 // Controller offsets for the GAME: turn and move the controller poses the game sees (hands, guns,

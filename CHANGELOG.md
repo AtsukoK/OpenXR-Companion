@@ -16,7 +16,7 @@
 - **The screen mirror always gets the input**: scrolling brings the window under the laser to the front like clicking does, also with the headset mirror window always on top of it or while the game holds the mouse. A drag keeps going across the button bar and wrist panels; whichever is in front gets the laser.
 - **Calibrating is one step**: grab and move, resize with the stick, click Done adjusting. The step-by-step walk-through and the "when it shows" step are gone.
 - **Name tags while calibrating** over the wrist panels and the screen mirror, always facing you, so you can find one that's turned away.
-- **Steady wrist panels**: on by default (0.5, per arm, in Panel settings and the in-headset menu).
+- **Steady wrist panels**: on by default (0.5, per arm, in Panel settings and the in-headset menu). The screen mirror is steadied at 0.5 by default too.
 - New profiles show the wrist panels within 50° (was 35° / 20°), and steadying of the game's hands and steady aim start at 0.
 - **Calibrating**: the grab ring sits where the controller's laser starts, and that is now the point that grabs (it was in the palm).
 - **Steady the game's hands**: much less shake left at the same setting, with no more lag. Games that read each hand twice per frame (most Unity games) got the second, newer pose with its shake still in it; every pose is steadied now. Back and forth shake no longer counts as moving, and tremor is filtered twice as steeply.

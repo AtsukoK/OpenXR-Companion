@@ -333,7 +333,7 @@ public partial class SettingsPageView : UserControl
         f.AddRow("A press becomes a hold after (ms)", Int(0, 2000, 50, () => sc.HoldMs, v => sc.HoldMs = v),
             "Let go sooner and it's a click on the spot you pointed at, also with a shaky hand. Held longer, or moved clearly, it's a hold or a drag. 300 = the default, 0 = straight away, like a mouse button.");
         f.AddRow("Steady the screen", Num(0, 1, 0.05m, 2, () => sc.Smoothing, v => sc.Smoothing = v),
-            "For shaky hands: keeps a screen on your wrist (or following your view) still while you look at it, but still follows when you really move. 0 = off, 0.5 = a good start, 1 = strongest.");
+            "For shaky hands: keeps a screen on your wrist (or following your view) still while you look at it, but still follows when you really move. 0 = off, 0.5 = the default, 1 = strongest.");
         f.AddRow("Button bar size", Num(0.3m, 2, 0.05m, 2, () => sc.BarScale, v => sc.BarScale = v),
             "The bar under the screen (Choose, Frame rate, Move, Keyboard, Adjust, Hide). 1 = as wide as the screen, 0.7 = the default.");
         f.AddRow("", Check("Give the game its window back after clicking", () => sc.RefocusGame, v => sc.RefocusGame = v),

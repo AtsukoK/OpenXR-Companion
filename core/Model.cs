@@ -361,7 +361,7 @@ public class ScreenModel
     [JsonPropertyName("refocus_game")] public bool RefocusGame { get; set; } = true;
     [JsonPropertyName("hold_ms")] public int HoldMs { get; set; } = 300;
     [JsonPropertyName("bar_scale")] public float BarScale { get; set; } = 0.7f;
-    [JsonPropertyName("smoothing")] public float Smoothing { get; set; } = 0f;
+    [JsonPropertyName("smoothing")] public float Smoothing { get; set; } = 0.5f;
     [JsonPropertyName("poses"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, List<float>> Poses { get; set; }
 }
 

@@ -1511,7 +1511,7 @@ const char* DefaultProfileJson() {
     "refocus_game": true,
     "rotate_deg": 0,
     "side_m": 0,
-    "smoothing": 0,
+    "smoothing": 0.5,
     "source": "monitor",
     "start_on": false,
     "toward_elbow_m": 0.14,
