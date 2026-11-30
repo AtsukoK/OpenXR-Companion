@@ -23,11 +23,11 @@ INSTALL
 YOUR FIRST GAME: SET UP YOUR MENU POSITIONS
 At the top of the editor's Overview is the card "Set up your menu positions at the start of
 the next game?". For a new install it is already on. Start your VR game: a few seconds in, a
-card above your view walks you through placing each thing where you like it:
-  left wrist panel, right wrist panel, the wheel, the screen mirror, the VR keyboard, fingertips.
-- Grab each one with a grip, move it, let go. Thumbstick up / down while holding it: size.
-- A (or X) = next, B (or Y) = skip. A, B, X and Y don't reach the game meanwhile.
-- At the end everything is saved and the setup switches itself off.
+card tells you what to do:
+- Grab and move your panels to your preferred location with the grip, and resize them with the
+  analog stick. Name tags show where they are.
+- Click "Done adjusting" (under the screen mirror) when you are done.
+- Everything is saved and the setup switches itself off.
 Your positions are saved to your own copy of the profile (user_defaults.json). Redo it any time:
 switch the Overview card on again, or press "Calibrate Menu Positions" on a wrist panel.
 

@@ -68,6 +68,7 @@ void DrawBindingLabels(std::vector<uint32_t>& out, int w, int h, const BindingLa
 void DrawPressFeed(std::vector<uint32_t>& out, int w, int h, const PressFeedView& v, const Style& st);
 void DrawFinger(std::vector<uint32_t>& out, int w, int h, const Style& st);
 void DrawCursor(std::vector<uint32_t>& out, int size, int level, const Style& st);
+void DrawMarkers(std::vector<uint32_t>& out, const CalibrationMarkers& v, const Style& st);
 void DrawGrabHint(std::vector<uint32_t>& out, int W, int H, const std::string& label, bool active, const Style& st);
 void DrawPointerDot(std::vector<uint32_t>& out, int size, const Style& st);
 void DrawBeam(std::vector<uint32_t>& out, int w, int h, const Style& st);

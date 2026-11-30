@@ -8,13 +8,10 @@
 #include <fstream>
 #include <sstream>
 
-// ---------------------------------------------------------------- guided setup of positions
+// ---------------------------------------------------------------- setup of positions
 // The editor's "Set up my positions at the start of the next game" writes setup_positions.json { "pending": true }.
-// A few seconds after the headset is tracked, adjust mode turns on by itself and a guide card walks through each
-// thing to place: grab it with a grip, let go, A = next, B = skip. At the end the positions are saved (like leaving
-// adjust mode) and the file says { "pending": false }, so it runs once.
-enum SetupStep { S_LeftWrist, S_RightWrist, S_WristView, S_Wheel, S_Screen, S_Keyboard, S_Fingertips };
-
+// A few seconds after the headset is tracked, adjust mode turns on by itself with a card that says what to do. Leaving
+// adjust mode (Done adjusting, or the Calibrate button) saves the positions and the file says { "pending": false }.
 std::wstring Engine::SetupFile() { return DataDir() + L"\\setup_positions.json"; }
 
 static bool SetupPending() {
@@ -27,197 +24,76 @@ static bool SetupPending() {
     return t.find("\"pending\":true") != std::string::npos;
 }
 
-static bool SetupGrabMatches(int id, GrabTarget g) {
-    switch (id) {
-    case S_LeftWrist: return g == GrabTarget::LeftWrist;
-    case S_RightWrist: return g == GrabTarget::RightWrist;
-    case S_Wheel: return g == GrabTarget::Wheel;
-    case S_Screen: return g == GrabTarget::Screen;
-    case S_Keyboard: return g == GrabTarget::Keyboard;
-    case S_Fingertips: return g == GrabTarget::LeftFingertip || g == GrabTarget::RightFingertip;
-    case S_WristView: return false;
-    }
-    return false;
-}
-
-void Engine::SetupShow() {
-    if (setup.step < 0 || setup.step >= (int)setup.steps.size()) return;
-    int id = setup.steps[setup.step];
-    const char* body = "";
-    std::string live; // the wrist view step: what each panel does right now
-    switch (id) {
-    case S_WristView: {
-        body = "WHEN THE WRIST PANELS SHOW: raise an arm and look at it the way you'd check a watch. The panel shows and "
-               "hides just like in the game. Click a thumbstick to make it show from how you're holding it now.";
-        for (int h = 0; h < 2; h++) {
-            if (!prof->wrist[h].enabled) continue;
-            const WristStyle& W = prof->wrist[h];
-            char buf[220];
-            if (!wristAngleValid[h])
-                snprintf(buf, sizeof buf, "%s: not tracked", h ? "Right" : "Left");
-            else if (W.show == WristShow::Always)
-                snprintf(buf, sizeof buf, "%s: %s   (set to always show)", h ? "Right" : "Left",
-                         wristWouldShow[h] ? "\xE2\x9C\x93 shows" : "hidden: seen from behind");
-            else
-                snprintf(buf, sizeof buf, "%s: %s   turned %.0f\xC2\xB0 (up to %.0f\xC2\xB0)   looked at %.0f\xC2\xB0 (up to %.0f\xC2\xB0)",
-                         h ? "Right" : "Left",
-                         wristWouldShow[h] ? "\xE2\x9C\x93 shows"
-                         : wristFacingNow[h] > W.facingDeg ? "hidden: turn the wrist more toward you"
-                         : wristGazeNow[h] > W.gazeDeg ? "hidden: look more straight at it" : "hidden: bring it closer",
-                         wristFacingNow[h], W.facingDeg, wristGazeNow[h], W.gazeDeg);
-            live += std::string("\n") + buf;
-        }
-        break;
-    }
-    case S_LeftWrist:
-        body = "LEFT WRIST PANEL: hold your left arm up and look at it. Grab the panel with your RIGHT grip and put it where "
-               "you like it. Thumbstick up / down while holding it: size.";
-        break;
-    case S_RightWrist:
-        body = "RIGHT WRIST PANEL: hold your right arm up and look at it. Grab the panel with your LEFT grip and put it where "
-               "you like it. Thumbstick up / down while holding it: size.";
-        break;
-    case S_Wheel:
-        body = "RADIAL WHEEL: it shows at your hand. Grab it with the other hand's grip and move it where it's easy to reach. "
-               "Thumbstick up / down while holding it: size.";
-        break;
-    case S_Screen:
-        body = "SCREEN MIRROR: your desktop shows here. Grab the screen with a grip and put it where you'd like to read it. "
-               "Thumbstick up / down while holding it: size.";
-        break;
-    case S_Keyboard:
-        body = "VR KEYBOARD: grab the keyboard with a grip and put it where typing is comfortable. Thumbstick up / down while "
-               "holding it: width.";
-        break;
-    case S_Fingertips:
-        body = "FINGERTIPS: a small fingertip shows on each controller. Grab one with the OTHER hand's grip and put it where "
-               "your real fingertip is, then the other one. Then touching panel buttons lands right.";
-        break;
-    }
-    if (id == S_WristView) {
-        std::string t = "Set up your positions   (" + std::to_string(setup.step + 1) + " of " + std::to_string(setup.steps.size()) + ")\n" +
-                        body + live + "\nClick a thumbstick: show it from here   A: next   B: skip";
-        if (t != guideText) { guideText = t; guideVersion++; }
-        return;
-    }
-    guideText = "Set up your positions   (" + std::to_string(setup.step + 1) + " of " + std::to_string(setup.steps.size()) + ")\n" +
-                body + "\n" +
-                (setup.placed ? "\xE2\x9C\x93 Placed!   A: next   (grab it again to change it)   B: skip"
-                              : "A: next   B: skip this one   (the Calibrate button ends it early)");
-    guideVersion++;
-}
-
-void Engine::SetupFinish(bool completed) {
-    wristViewTest = false;
-    bool singleStep = setup.steps.size() == 1;
-    setup.step = -1;
-    setup.steps.clear();
+void Engine::SetupFinish() {
+    setup.running = false;
     guideText.clear();
     guideVersion++;
-    if (kb.visible) keyboard.Close();
-    if (adjust) {
-        adjust = false;
-        grab = GrabRun{};
-        if (wr.open) CloseWheel();
-    }
-    bool single = singleStep;
+    grab = GrabRun{};
     saveRequested = true; // keep what was placed
-    if (!single) {
-        std::ofstream o(SetupFile(), std::ios::binary | std::ios::trunc);
-        o << "{ \"pending\": false }";
-    }
+    std::ofstream o(SetupFile(), std::ios::binary | std::ios::trunc);
+    o << "{ \"pending\": false }";
     // shown even with notifications off: the user is waiting for it
-    toast = single ? "Saved: when the wrist panels show"
-                   : completed ? "All set: your positions are saved" : "Setup ended: your positions so far are saved";
+    toast = "All set: your positions are saved";
     toastUntil = NowSec() + 3.5;
     toastVersion++;
-    Log("setup of positions %s", completed ? "done" : "ended early");
+    Log("setup of positions done");
 }
 
 void Engine::UpdateSetup() {
-    if (wristViewAsked) RunWristViewSetup();
-    if (!setup.checked) {
-        if (!fr.headValid) { setup.trackedSince = -1; return; }
-        if (setup.trackedSince < 0) setup.trackedSince = now;
-        if (now - setup.trackedSince < 4.0) return; // let the game settle first
-        setup.checked = true;
-        if (!SetupPending()) return;
-        setup.steps.clear();
-        if (prof->wrist[0].enabled) setup.steps.push_back(S_LeftWrist);
-        if (prof->wrist[1].enabled) setup.steps.push_back(S_RightWrist);
-        if (prof->wrist[0].enabled || prof->wrist[1].enabled) setup.steps.push_back(S_WristView);
-        if (!prof->wheels.empty()) setup.steps.push_back(S_Wheel);
-        setup.steps.push_back(S_Screen);
-        setup.steps.push_back(S_Keyboard);
-        setup.steps.push_back(S_Fingertips);
-        if (menu.IsOpen()) menu.Close();
-        if (wr.open) CloseWheel();
-        adjust = true;
-        grab = GrabRun{};
-        setup.step = 0;
-        setup.placed = false;
-        setup.prevGrab = GrabTarget::None;
-        Log("setup of positions: started (%d steps)", (int)setup.steps.size());
-        SetupShow();
+    if (setup.running) {
+        if (!adjust) SetupFinish();
         return;
     }
-    if (setup.step < 0) return;
-    if (!adjust) { SetupFinish(false); return; } // ended with the Calibrate button
-    int id = setup.steps[setup.step];
-    wristViewTest = id == S_WristView;
-    if (id == S_WristView) {
-        // click a thumbstick: the panel being looked at shows from this pose on (with a little room to spare)
-        bool click = (cur[0][C_STICK][F_PRESS] && !prev[0][C_STICK][F_PRESS]) || (cur[1][C_STICK][F_PRESS] && !prev[1][C_STICK][F_PRESS]);
-        if (click) {
-            int best = -1;
-            for (int h = 0; h < 2; h++)
-                if (prof->wrist[h].enabled && prof->wrist[h].show == WristShow::Look && wristAngleValid[h] && (best < 0 || wristGazeNow[h] < wristGazeNow[best])) best = h;
-            if (best >= 0) {
-                WristStyle& W = prof->wrist[best];
-                auto up5 = [](float v) { return std::ceil(v / 5.f) * 5.f; };
-                W.facingDeg = std::clamp(up5(wristFacingNow[best] + 10.f), 10.f, 80.f);
-                W.gazeDeg = std::clamp(up5(wristGazeNow[best] + 8.f), 5.f, 60.f);
-                char buf[160];
-                snprintf(buf, sizeof buf, "%s panel: shows from here now (turned up to %.0f\xC2\xB0, looked at within %.0f\xC2\xB0)",
-                         best ? "Right" : "Left", W.facingDeg, W.gazeDeg);
-                Toast(buf, 3.0);
-                if (prof->haptics) haptics.push_back({ best, prof->hapticAmp, 0.04f });
-            }
-        }
-        if (now - setup.shownAt > 0.2) { setup.shownAt = now; SetupShow(); } // live numbers
+    if (setup.checked) return;
+    if (!fr.headValid) {
+        setup.trackedSince = -1;
+        return;
     }
-    if (SetupGrabMatches(id, setup.prevGrab) && !grab.Active() && !setup.placed) {
-        setup.placed = true;
-        SetupShow();
-    }
-    setup.prevGrab = grab.target;
-    auto edge = [&](int h, int c) { return cur[h][c][F_PRESS] && !prev[h][c][F_PRESS]; };
-    bool next = edge(0, C_BTN1) || edge(1, C_BTN1), skip = edge(0, C_BTN2) || edge(1, C_BTN2);
-    if (!next && !skip) return;
-    if (id == S_Keyboard && kb.visible) keyboard.Close();
-    setup.step++;
-    setup.placed = false;
-    setup.prevGrab = GrabTarget::None;
-    if (setup.step >= (int)setup.steps.size()) { SetupFinish(true); return; }
-    if (setup.steps[setup.step] == S_Keyboard && !kb.visible) keyboard.Open(-1);
-    SetupShow();
-}
-
-// The "when it shows" step on its own: adjust mode with just that step (saved like the full setup, file untouched).
-void Engine::StartWristViewSetup() { wristViewAsked = true; } // started on the next update, not inside the menu's press
-
-void Engine::RunWristViewSetup() {
-    wristViewAsked = false;
+    if (setup.trackedSince < 0) setup.trackedSince = now;
+    if (now - setup.trackedSince < 4.0) return; // let the game settle first
+    setup.checked = true;
+    if (!SetupPending()) return;
     if (menu.IsOpen()) menu.Close();
     if (wr.open) CloseWheel();
-    setup.checked = true;
-    setup.steps.assign(1, S_WristView);
-    setup.step = 0;
-    setup.placed = false;
-    setup.prevGrab = GrabTarget::None;
     adjust = true;
     grab = GrabRun{};
-    SetupShow();
+    setup.running = true;
+    guideText = "Set up your positions\n"
+                "Grab and move your panels to your preferred location with the grip, and resize them with the analog stick.\n"
+                "Click Done adjusting (under the screen mirror) when you are done";
+    guideVersion++;
+    Log("setup of positions started");
+}
+
+// Calibrating: a name tag over each wrist panel and the screen that always faces you, so something turned away (or
+// lying somewhere odd) can be found and grabbed.
+void Engine::UpdateCalibrationMarkers() {
+    auto set = [&](int i, bool show, const char* name, const XrPosef& pose, float halfHeightM) {
+        CalibrationMarker& m = markers.items[i];
+        m.show = show;
+        if (!show) return;
+        Vec3 c = V(pose.position), eye = V(fr.head.position);
+        m.turnedAway = Dot(Rotate(pose.orientation, { 0, 0, 1 }), eye - c) <= 0.f;
+        std::string label = std::string(name) + (m.turnedAway ? " (turned away)" : "");
+        if (label != m.label) {
+            m.label = label;
+            markers.version++;
+        }
+        float scale = std::clamp(Len(eye - c) / 0.5f, 1.f, 4.f); // readable further away too
+        m.size = { 0.15f * scale, 0.15f * scale * CalibrationMarkers::kRowH / CalibrationMarkers::kW };
+        Vec3 at = c + Vec3{ 0, halfHeightM + m.size.height * 0.7f, 0 };
+        for (int k = 0; k < i; k++) { // two things in the same place: one tag above the other
+            const CalibrationMarker& other = markers.items[k];
+            if (other.show && Len(at - V(other.pose.position)) < m.size.height * 1.5f) at.y = other.pose.position.y + m.size.height * 1.3f;
+        }
+        m.pose = { BillboardTo(at, eye), X(at) };
+    };
+    bool calibrating = adjust && fr.headValid;
+    for (int h = 0; h < 2; h++)
+        set(h, calibrating && wrist[h].visible, h ? "Right wrist panel" : "Left wrist panel", wrist[h].pose, prof->wrist[h].size / 2);
+    bool flat = std::fabs(Rotate(screen.pose.orientation, { 0, 1, 0 }).y) < 0.5f; // lying down or on its side: its height isn't upward
+    float screenHalf = screen.widthM * screen.aspect / 2;
+    set(2, calibrating && screen.shown && screen.poseValid, "Screen mirror", screen.pose, flat ? 0.03f : screenHalf);
 }
 
 // Calibrating: what each hand's grip would grab right now, shown as a ring at the hand (green + the thing's name when

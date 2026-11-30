@@ -191,6 +191,8 @@ public class WristPage : UserControl
         f.AddRow("Side of the arm", Pick(new Choice[] { new("inner", "Inner side / underside (palm side)"), new("back", "Back of the wrist (like a watch)") }, () => wp.Face, v => wp.Face = v));
         f.AddRow("Text direction", Pick(new Choice[] { new("fingers", "Top toward my fingers (hand held up, palm to face)"), new("between", "In between (arm half raised)"), new("along_arm", "Along the forearm (arm held across my body)"), new("custom", "Custom angle (under Fine-tune, or turn it in adjust mode)") },
             () => wp.TextUp ?? "fingers", v => { wp.TextUp = v; Form.Show(lRot, v == "custom"); }));
+        f.AddRow("Steady the panel", Num(0, 1, 0.05m, 2, () => wp.Smoothing, v => wp.Smoothing = v),
+            "Keeps the panel still while your arm shakes a little; it still follows when you really move. 0 = off, 0.5 = the default, 1 = strongest.");
         f.AddRow("Placed by hand", ResetPose(() => wp.Pose != null, () => wp.Pose = null),
             "Adjust positions in the headset: grab the panel with your other hand's grip and put it anywhere on the arm, at any angle. That spot replaces side, text direction, toward the elbow, off the arm and sideways.");
         f.AddRow("Panel size (m)", Num(0.05m, 0.4m, 0.01m, 2, () => wp.Size, v => wp.Size = v), "0.11 m is about the width of a large phone.");

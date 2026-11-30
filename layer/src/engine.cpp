@@ -60,6 +60,7 @@ void Engine::Reset() {
     offGrabHand = -1;
     offsetsPanel.run_.uiHand = -1;
     offsetsPanel.run_.saveAt = -1;
+    screenMirror.run_.press.active = false;
     if (screenMirror.run_.mouseL) Keys::MouseButton(0, false);
     if (screenMirror.run_.mouseR) Keys::MouseButton(1, false);
     screenMirror.run_.mouseL = screenMirror.run_.mouseR = false;
@@ -449,7 +450,7 @@ bool Engine::RunAction(const Action& a, int hand, int bi, bool fromWheel) {
         adjust = !adjust;
         grab = GrabRun{};
         if (adjust)
-            Toast("Adjust: grip to move, stick to resize. Grab a fingertip to set where you poke", 4.0);
+            Toast("Grab and move things with the grip, resize with the stick, then click Done adjusting", 4.0);
         else {
             saveRequested = true;
             Toast("Positions saved", 2.0);
@@ -830,9 +831,6 @@ void Engine::ComputeBlocks() {
         want[0][C_GRIP] = want[1][C_GRIP] = true;
         if (grab.hand >= 0) want[grab.hand][C_STICK] = true;
     }
-    if (setup.step >= 0) // guided setup: A / X = next, B / Y = skip, not for the game
-        for (int h = 0; h < 2; h++)
-            want[h][C_BTN1] = want[h][C_BTN2] = true;
     if (adjust) { // the grips move things around; the grabbing hand's stick resizes
         want[0][C_GRIP] = want[1][C_GRIP] = true;
         if (grab.hand >= 0) want[grab.hand][C_STICK] = true;
@@ -927,7 +925,7 @@ void Engine::Update(const Frame& f) {
     ComputeDown();
     ProcessBindings();
     UpdateWheel();
-    UpdateSetup();            // guided setup of positions (turns adjust mode on by itself)
+    UpdateSetup();            // setup of positions (turns adjust mode on by itself)
     UpdateAdjustFingertips(); // first: a grip on a fingertip wins over the panels around it
     UpdateAdjustWheel();
     UpdateAdjustFade();
@@ -944,6 +942,7 @@ void Engine::Update(const Frame& f) {
     UpdateGamepad();
     UpdatePointers();
     UpdateGrabHints();
+    UpdateCalibrationMarkers();
     lastNow = now;
 
     view.visible = wr.open;

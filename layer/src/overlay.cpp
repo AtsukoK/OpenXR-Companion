@@ -101,6 +101,9 @@ void OverlayRenderer::Render(const OverlayContext& c, LayerList& layers) {
     RenderPressFeed(c, layers);
     RenderOffsets(c, layers);
     RenderMenu(c, layers);
+    size_t markersFrom = layers.size();
+    RenderMarkers(c, layers);
+    size_t markersTo = layers.size();
     RenderPointers(c, layers);
     RenderToast(c, layers);
     RenderGuide(c, layers);
@@ -108,6 +111,12 @@ void OverlayRenderer::Render(const OverlayContext& c, LayerList& layers) {
     if (layers.size() > XR_MIN_COMPOSITION_LAYERS_SUPPORTED) {
         size_t drop = std::min(labelsTo - labelsFrom, layers.size() - XR_MIN_COMPOSITION_LAYERS_SUPPORTED);
         layers.erase(layers.begin() + (labelsTo - drop), layers.begin() + labelsTo);
+        markersFrom -= drop;
+        markersTo -= drop;
+    }
+    if (layers.size() > XR_MIN_COMPOSITION_LAYERS_SUPPORTED) { // then the name tags, those of things in plain view first
+        size_t drop = std::min(markersTo - markersFrom, layers.size() - XR_MIN_COMPOSITION_LAYERS_SUPPORTED);
+        layers.erase(layers.begin() + (markersTo - drop), layers.begin() + markersTo);
     }
 }
 
@@ -121,7 +130,7 @@ void OverlayRenderer::RenderGuide(const OverlayContext& c, LayerList& layers) {
 void OverlayRenderer::InvalidateAll() {
     for (OverlayQuad* q :
          { &screenBar_, &screenPicker_, &wheel_, &keyboard_, &keyboardBar_, &offsets_, &menu_, &pointerDot_, &pointerBeam_, &finger_, &toast_, &guide_, &grabHint_[0], &grabHint_[1],
-           &bindingLabels_[0], &bindingLabels_[1], &pressFeed_ })
+           &bindingLabels_[0], &bindingLabels_[1], &pressFeed_, &markers_ })
         q->Invalidate();
     for (int h = 0; h < 2; h++) {
         wrist_[h].Invalidate();
@@ -132,7 +141,7 @@ void OverlayRenderer::InvalidateAll() {
 void OverlayRenderer::Destroy(const OverlayContext& c) {
     StopScreen(c);
     for (OverlayQuad* q : { &wheel_, &keyboard_, &keyboardBar_, &offsets_, &menu_, &pointerDot_, &pointerBeam_, &finger_, &toast_, &guide_, &grabHint_[0], &grabHint_[1],
-                            &bindingLabels_[0], &bindingLabels_[1], &pressFeed_ })
+                            &bindingLabels_[0], &bindingLabels_[1], &pressFeed_, &markers_ })
         q->Destroy(c);
     for (int h = 0; h < 2; h++) {
         wrist_[h].Destroy(c);
@@ -380,6 +389,27 @@ void OverlayRenderer::RenderBindingLabels(const OverlayContext& c, LayerList& la
         for (size_t i = 0; i < v.cards.size() && i < 3; i++) {
             const BindingLabelCard& card = v.cards[i];
             bindingLabels_[h].SubmitPart(labelQuad_[h][i], layers, c.local, card.pose, card.size, { { card.x, card.y }, { card.w, card.h } });
+        }
+    }
+}
+
+void OverlayRenderer::RenderMarkers(const OverlayContext& c, LayerList& layers) {
+    const CalibrationMarkers& v = eng_.markers;
+    bool any = false;
+    for (const CalibrationMarker& m : v.items)
+        any |= m.show;
+    if (!c.local || !any) {
+        if (markers_.Exists()) markers_.Destroy(c);
+        return;
+    }
+    const int W = v.kW, rowH = v.kRowH, H = rowH * (int)std::size(v.items);
+    if (markers_.Ensure(c, W, H))
+        markers_.Redraw(c, v.version, scratch_, [&](std::vector<uint32_t>& px) { DrawMarkers(px, v, eng_.prof->style); });
+    for (bool turnedAway : { true, false }) { // the ones that can't be seen first: they are dropped last
+        for (int i = 0; i < (int)std::size(v.items); i++) {
+            const CalibrationMarker& m = v.items[i];
+            if (m.show && m.turnedAway == turnedAway)
+                markers_.SubmitPart(markerQuad_[i], layers, c.local, m.pose, m.size, { { 0, i * rowH }, { W, rowH } });
         }
     }
 }

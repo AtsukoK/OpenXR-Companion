@@ -301,8 +301,9 @@ struct WristStyle {
     float rotateDeg = 0.f;           // text_up = custom: turn of the text from along_arm, degrees
     int columns = 3;
     WristShow show = WristShow::Look; // the angles and times below are only for Look
-    float facingDeg = 35.f; // how squarely the panel must face the eyes
-    float gazeDeg = 20.f;   // how close to the centre of view it must be
+    float smoothing = 0.5f;           // steady the panel against shaky hands (0 = off .. 1 = strongest)
+    float facingDeg = 50.f; // how squarely the panel must face the eyes
+    float gazeDeg = 50.f;   // how close to the centre of view it must be
     int showMs = 250, hideMs = 350;
     PressMethod press = PressMethod::Both;
     FreePose pose; // placed by hand in adjust mode (relative to the controller)
@@ -344,6 +345,7 @@ struct ScreenStyle {
     std::map<std::string, FreePose> poses; // per place (ScreenPlaceKey), placed by hand in adjust mode
     bool interact = true;                  // point at it to move the mouse, trigger = left click, A/X = right click, stick = scroll
     bool refocus = true;                   // give the game its window back after clicking on the desktop
+    int holdMs = 300;                      // a press shorter than this is a click, longer a hold (0 = like a mouse button)
     float barScale = 0.7f;                 // size of the button bar under the screen
     float smoothing = 0.f;                 // steady the screen against shaky hands (0 = off .. 1 = strongest)
 };
@@ -361,7 +363,7 @@ struct OffsetStyle {
     bool linkHands = true; // the left hand is the right hand mirrored
     bool aimSame = true;   // the aim pose (game lasers) gets the same offset as the grip (hands, guns)
     float smoothing = 0.f; // steady the game's hands against shaky hands (0 = off .. 1 = strongest)
-    float aimSteady = 0.5f; // how steady while a Steady aim action is on (0 .. 1 = strongest)
+    float aimSteady = 0.f; // how steady while a Steady aim action is on (0 .. 1 = strongest)
     HandOffset o[2][2];    // [hand 0 left, 1 right][0 grip, 1 aim] as stored
     // What actually applies, with linking and "aim same as grip" worked out.
     HandOffset Effective(int hand, int kind) const {

@@ -270,10 +270,11 @@ public class WristModel
     [Browsable(false)][JsonPropertyName("side_m")] public float Side { get; set; }
     [JsonPropertyName("rotate_deg")] public float RotateDeg { get; set; }
     [JsonPropertyName("columns")] public int Columns { get; set; } = 3;
+    [JsonPropertyName("smoothing")] public float Smoothing { get; set; } = 0.5f;
     // "always": shown unless seen from behind; null / "look": only when the arm is turned and looked at
     [JsonPropertyName("show"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Show { get; set; }
-    [JsonPropertyName("facing_deg")] public float FacingDeg { get; set; } = 35f;
-    [JsonPropertyName("gaze_deg")] public float GazeDeg { get; set; } = 20f;
+    [JsonPropertyName("facing_deg")] public float FacingDeg { get; set; } = 50f;
+    [JsonPropertyName("gaze_deg")] public float GazeDeg { get; set; } = 50f;
     [JsonPropertyName("show_ms")] public int ShowMs { get; set; } = 250;
     [JsonPropertyName("hide_ms")] public int HideMs { get; set; } = 350;
     [JsonPropertyName("press")] public string Press { get; set; } = "both";
@@ -329,7 +330,7 @@ public class OffsetsModel
     [JsonPropertyName("link_hands")] public bool LinkHands { get; set; } = true;
     [JsonPropertyName("aim_same_as_grip")] public bool AimSame { get; set; } = true;
     [JsonPropertyName("smoothing")] public float Smoothing { get; set; } = 0f;
-    [JsonPropertyName("aim_steady")] public float AimSteady { get; set; } = 0.5f;
+    [JsonPropertyName("aim_steady")] public float AimSteady { get; set; } = 0f;
     [JsonPropertyName("left")] public HandOffsetsModel Left { get; set; } = new();
     [JsonPropertyName("right")] public HandOffsetsModel Right { get; set; } = new();
 }
@@ -358,6 +359,7 @@ public class ScreenModel
     [JsonPropertyName("start_on")] public bool StartOn { get; set; }
     [JsonPropertyName("interact")] public bool Interact { get; set; } = true;
     [JsonPropertyName("refocus_game")] public bool RefocusGame { get; set; } = true;
+    [JsonPropertyName("hold_ms")] public int HoldMs { get; set; } = 300;
     [JsonPropertyName("bar_scale")] public float BarScale { get; set; } = 0.7f;
     [JsonPropertyName("smoothing")] public float Smoothing { get; set; } = 0f;
     [JsonPropertyName("poses"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, List<float>> Poses { get; set; }

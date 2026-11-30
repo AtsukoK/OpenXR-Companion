@@ -103,6 +103,9 @@ private:
     OverlayQuad wrist_[2], cursor_[2];
     OverlayQuad offsets_;
     OverlayQuad bindingLabels_[2], pressFeed_;
+    OverlayQuad markers_; // calibrating: the name tags
+    XrCompositionLayerQuad markerQuad_[3]{};
+    void RenderMarkers(const OverlayContext& c, LayerList& layers);
     XrCompositionLayerQuad labelQuad_[2][3]{}, feedQuad_[2]{};
     OverlayQuad menu_;
     OverlayQuad pointerDot_, pointerBeam_, finger_;

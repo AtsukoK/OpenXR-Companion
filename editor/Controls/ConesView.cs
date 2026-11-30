@@ -10,7 +10,7 @@ namespace OverviewPrototype;
 // at your eyes within "arm must face me" degrees.
 public class ConesView : Control
 {
-    float gaze = 20, facing = 35;
+    float gaze = 50, facing = 50;
     public float GazeDeg { get => gaze; set { gaze = value; InvalidateVisual(); } }
     public float FacingDeg { get => facing; set { facing = value; InvalidateVisual(); } }
 

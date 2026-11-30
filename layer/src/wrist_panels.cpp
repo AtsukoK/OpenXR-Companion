@@ -205,15 +205,10 @@ bool WristPanels::UpdateVisibility(int h, const XrPosef& pose, const Vec3& n) {
     float slack = wv.visible ? 15.f : 0.f;
     bool facing = Dot(n, toEye) >= std::cos((W.facingDeg + slack) * kDeg);
     bool looked = Dot(fwd, toEye * -1.f) >= std::cos((W.gazeDeg + slack) * kDeg);
-    e.wristFacingNow[h] = std::acos(std::clamp(Dot(n, toEye), -1.f, 1.f)) / kDeg;
-    e.wristGazeNow[h] = std::acos(std::clamp(Dot(fwd, toEye * -1.f), -1.f, 1.f)) / kDeg;
-    e.wristAngleValid[h] = true;
-    e.wristWouldShow[h] = e.wristFacingNow[h] <= W.facingDeg && e.wristGazeNow[h] <= W.gazeDeg && dist < 0.8f;
-    bool forced = e.adjust && !e.wristViewTest; // adjust mode: always shown (not while trying when it shows)
+    bool forced = e.adjust; // adjust mode: always shown
     if (W.show == WristShow::Always) {
         const float kShowAgain = 0.05f; // a few degrees past edge-on, so it does not flicker there
         bool fromFront = Dot(n, toEye) > (wv.visible ? 0.f : kShowAgain);
-        e.wristWouldShow[h] = fromFront;
         return UpdateAlwaysVisible(h, fromFront, forced);
     }
     bool isWanted = (facing && looked && dist < 0.8f) || forced;
@@ -373,7 +368,7 @@ bool WristPanels::UpdatePoint(int h, const XrPosef& pose, const Vec3& n, bool se
     float den = Dot(rd, n);
     if (std::fabs(den) > 1e-4f) {
         float t = Dot(V(pose.position) - ro, n) / den;
-        if (t > 0 && t < 1.5f) {
+        if (t > 0 && t < 1.5f && !e.screenMirror.IsInFrontOf(o, t)) {
             float u, v, d;
             ToPanel(h, pose, ro + rd * t, u, v, d);
             hover = CellAt(h, u, v);
@@ -398,7 +393,7 @@ bool WristPanels::IsPointedAt(int h, const XrPosef& pose, const Vec3& n) const {
     const WristView& wv = e.wrist[h];
     const int o = 1 - h; // the pressing hand
     const HandRaw& hr = e.fr.h[o];
-    if (!hr.aimValid) return false;
+    if (!hr.aimValid || e.screenMirror.IsPressing(o)) return false;
     // A trigger already held elsewhere belongs to the game (firing while the hand sweeps past).
     if (e.cur[o][C_TRIGGER][F_PRESS] && wv.hover < 0) return false;
     Vec3 fwd = Rotate(e.fr.head.orientation, { 0, 0, -1 });
@@ -455,7 +450,15 @@ void WristPanels::Update(int h) {
     if (!W.enabled || !hasPages || isBlocked || !PoseNow(h, pose, n)) {
         Hide(h);
         R.condSince = -1;
+        steady_[h].Reset();
         return;
+    }
+    if (e.grab.target == WristGrab(h)) {
+        steady_[h].Reset(); // held by hand: no lag
+    } else {
+        float dt = (float)std::clamp(e.now - e.lastNow, 0.0, 0.25);
+        pose = steady_[h].Apply(pose, dt, W.smoothing);
+        n = Rotate(pose.orientation, { 0, 0, 1 });
     }
     if (!UpdateVisibility(h, pose, n)) return;
     SyncView(h, pose);

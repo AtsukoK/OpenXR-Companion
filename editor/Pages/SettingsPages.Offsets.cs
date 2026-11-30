@@ -166,7 +166,7 @@ public partial class SettingsPageView
         f.AddRow("Steady the game's hands", Num(0, 1, 0.05m, 2, () => co.Smoothing, v => co.Smoothing = v),
             "For shaky hands: smooths the hands and guns in the game while you hold still; quick moves still follow straight away. 0 = off, 0.5 = a good start.");
         f.AddRow("Steady aim strength", Num(0, 1, 0.05m, 2, () => co.AimSteady, v => co.AimSteady = v),
-            "How steady the hands get while a Steady aim button is on, for scopes and long shots. 0.5 = a good start, 1 = the most (the gun follows slow moves later). Works with the setting above at 0 too.");
+            "How steady the hands get while a Steady aim button is on, for scopes and long shots. 0 = off (the default), 0.5 = a good start, 1 = the most (the gun follows slow moves later). Works with the setting above at 0 too. Adding the button below sets it to 0.5 if it's 0.");
         var steadyButton = SteadyBinding() == null ? "Set a button for steady aim…" : "Button for steady aim…";
         var addSteady = new Button { Content = steadyButton };
         addSteady.Click += (s, e) =>
@@ -177,6 +177,7 @@ public partial class SettingsPageView
                 b = new BindingModel { Name = "Steady aim", Input = "left.trigger", Gesture = GestureKind.WhileHeld, Block = "none",
                                        Action = new ActionModel { Type = ActionType.SteadyAim, Mode = "hold" } };
                 p.Bindings.Add(b);
+                if (co.AimSteady <= 0) co.AimSteady = 0.5f; // 0 by default: the button would do nothing
                 Shell.Store.MarkDirty();
             }
             Shell.Go("binding:" + p.Bindings.IndexOf(b));

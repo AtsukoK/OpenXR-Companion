@@ -27,31 +27,19 @@ It's an OpenXR API layer, so it works under Virtual Desktop (VDXR), SteamVR Open
 
 ### 2. Set up your menu positions on your first game
 
-Everyone's arms and play space are different, so the first thing to do is put the wrist panels, the wheel, the screen and the keyboard where **you** like them. The editor makes this a guided walk-through at the start of your next game.
+Everyone's arms and play space are different, so the first thing to do is put the wrist panels, the wheel, the screen and the keyboard where **you** like them. You do this once, at the start of your next game.
 
 At the top of the **Overview** is this card. For a new install it is already switched on; you can switch it on again any time to redo the setup.
 
 ![The Overview card: "Set up your menu positions at the start of the next game?" with its switch on](docs/images/v3-setup-card.png)
 
-Now start your VR game. A few seconds in, a card appears above the middle of your view and walks you through each thing:
-
-![The setup card in the headset: "Set up your positions (1 of 6) - LEFT WRIST PANEL ... A: next, B: skip"](docs/images/setup-guide-card.png)
-
-| Step | What you do |
-|---|---|
-| 1. Left wrist panel | Hold your left arm up and look at it. Grab the panel with your **right grip** and put it where you like it. Thumbstick up / down while holding it: size. |
-| 2. Right wrist panel | The same, mirrored (grab it with your left grip). |
-| 3. Radial wheel | It shows at your hand. Grab it with the other hand's grip and move it where it's easy to reach. |
-| 4. Screen mirror | Your desktop shows. Grab it and put it where you'd like to read it. |
-| 5. VR keyboard | It opens by itself. Grab it and put it where typing is comfortable. |
-| 6. Fingertips | A small fingertip shows on each controller. Grab one with the other hand's grip and put it where your real fingertip is, so touching panel buttons lands exactly where you expect. |
+Now start your VR game. A few seconds in, your panels show and a card says what to do: **grab and move your panels to your preferred location with the grip, resize them with the analog stick, and click Done adjusting (under the screen mirror) when you are done.**
 
 ![Calibrating: point at the panel, hold the grip and move your hand, thumbstick to resize, let go](docs/images/anim-calibrate.gif)
 
-- After you let go of something, the card says **Placed**. Press **A** (or X) for the next step, or grab it again to fine-tune it.
-- **B** (or Y) skips a step you don't use.
-- While the setup runs, A, B, X and Y don't reach the game.
-- At the end everything is saved and the setup switches itself off, so your next game starts normally.
+- Name tags over the wrist panels and the screen always face you, so you can find and grab one that is turned away.
+- A ring at each controller turns green when the grip would grab something.
+- Everything is saved when you're done and the setup switches itself off, so your next game starts normally.
 
 Your positions are saved to **your own copy** of the profile (`user_defaults.json`), which becomes the selected one. The standard profile stays untouched, so updates never overwrite your setup. To change things later: **Calibrate Menu Positions** on either wrist panel's Configuration page, or switch the Overview card on again.
 

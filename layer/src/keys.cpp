@@ -188,9 +188,10 @@ static bool GameHasFocus() {
     return foregroundPid == GetCurrentProcessId() && !IsOurWindow(fg); // the mirror in front is not the game
 }
 
+static void ForceForeground(HWND h);
 static void FocusGameAlways() {
     if (GameHasFocus()) return;
-    if (HWND game = FindGameWindow()) SetForegroundWindow(game);
+    if (HWND game = FindGameWindow()) ForceForeground(game);
 }
 
 // Only when the profile asks for it (SetFocusWindow).
@@ -432,6 +433,7 @@ struct DryRun {
     int x = -1, y = -1;
     bool left = false, right = false;
     int wheel = 0, focusCount = 0;
+    int clicks[2] = { 0, 0 }, desktopUses = 0;
 };
 static DryRun gDry;
 
@@ -448,6 +450,97 @@ void DryState(int& x, int& y, bool& l, bool& r, int& wheel, int& focus) {
     focus = gDry.focusCount;
 }
 
+int DryClicks(int button) { return gDry.clicks[button]; }
+int DryDesktopUses() { return gDry.desktopUses; }
+
+// Real pixels for this thread's calls whatever the game's DPI setting.
+struct PerMonitorDpi {
+    using SetCtx = DPI_AWARENESS_CONTEXT(WINAPI*)(DPI_AWARENESS_CONTEXT);
+    SetCtx set = (SetCtx)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetThreadDpiAwarenessContext");
+    DPI_AWARENESS_CONTEXT old = set ? set(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) : nullptr;
+    ~PerMonitorDpi() {
+        if (set && old) set(old);
+    }
+};
+
+// Windows lets only the program in front hand the focus on; joining its input queue for a moment works from anywhere.
+static void ForceForeground(HWND h) {
+    SetForegroundWindow(h);
+    HWND fg = GetForegroundWindow();
+    if (fg == h || !fg || IsHungAppWindow(fg)) return;
+    DWORD fgThread = GetWindowThreadProcessId(fg, nullptr), self = GetCurrentThreadId();
+    if (fgThread == self || !AttachThreadInput(self, fgThread, TRUE)) return;
+    BringWindowToTop(h);
+    SetForegroundWindow(h);
+    AttachThreadInput(self, fgThread, FALSE);
+}
+
+static HWND gLoweredMirror = nullptr; // an always-on-top headset mirror moved aside (worker thread only)
+
+static HWND RootWindowAt(int x, int y) {
+    HWND at = WindowFromPoint({ x, y });
+    return at ? GetAncestor(at, GA_ROOT) : nullptr;
+}
+
+// The headset mirror covers the mirrored window: put it behind that window.
+static void LowerMirrorBehind(HWND mirror, HWND target) {
+    if (GetWindowLongPtrW(mirror, GWL_EXSTYLE) & WS_EX_TOPMOST) gLoweredMirror = mirror;
+    const UINT keep = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+    SetWindowPos(mirror, HWND_NOTOPMOST, 0, 0, 0, 0, keep);
+    SetWindowPos(mirror, target, 0, 0, 0, 0, keep);
+}
+
+static void UseDesktopNow(int x, int y, HWND mirrored) {
+    PerMonitorDpi dpi;
+    HWND fg = GetForegroundWindow();
+    DWORD fgPid = 0, targetPid = 0;
+    GetWindowThreadProcessId(fg, &fgPid);
+    HWND at = RootWindowAt(x, y);
+    if (mirrored) {
+        if (!IsWindow(mirrored)) return;
+        GetWindowThreadProcessId(mirrored, &targetPid);
+        DWORD atPid = 0;
+        if (at) GetWindowThreadProcessId(at, &atPid);
+        bool isOwnPopup = fgPid == targetPid && atPid == targetPid; // its menu or dialog: leave that in front
+        if (isOwnPopup || (fg == mirrored && at == mirrored)) return;
+        if (at && IsOurWindow(at)) LowerMirrorBehind(at, mirrored);
+        ForceForeground(mirrored);
+        Sleep(30); // let it come up before the input lands
+        return;
+    }
+    // A monitor: only take the input away from the game; anything else in front (menus too) stays as it is.
+    if (!at || !(GameHasFocus() || IsOurWindow(fg))) return;
+    GetWindowThreadProcessId(at, &targetPid);
+    if (targetPid == GetCurrentProcessId()) return; // pointing at the game itself
+    ForceForeground(at);
+    Sleep(30);
+}
+
+void UseDesktopAt(int x, int y, uintptr_t hwnd) {
+    if (gDry.isOn) {
+        gDry.desktopUses++;
+        return;
+    }
+    Post([x, y, hwnd] { UseDesktopNow(x, y, (HWND)hwnd); });
+}
+void DesktopDone() {
+    if (gDry.isOn) return;
+    Post([] {
+        if (gLoweredMirror && IsWindow(gLoweredMirror))
+            SetWindowPos(gLoweredMirror, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        gLoweredMirror = nullptr;
+    });
+}
+void MouseClick(int b) {
+    if (gDry.isOn) {
+        gDry.clicks[b == 1 ? 1 : 0]++;
+        return;
+    }
+    MouseButton(b, true);
+    Post([] { Sleep(35); }); // long enough for every program to see it
+    MouseButton(b, false);
+}
+
 void MouseTo(int x, int y) {
     if (gDry.isOn) {
         gDry.x = x;
@@ -455,12 +548,10 @@ void MouseTo(int x, int y) {
         return;
     }
     Post([x, y] {
-        // Per-monitor aware for this call so x, y are real pixels whatever the game's DPI setting.
-        using SetCtx = DPI_AWARENESS_CONTEXT(WINAPI*)(DPI_AWARENESS_CONTEXT);
-        static auto set = (SetCtx)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetThreadDpiAwarenessContext");
-        DPI_AWARENESS_CONTEXT old = set ? set(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) : nullptr;
+        PerMonitorDpi dpi;
+        RECT clip;
+        if (GetClipCursor(&clip) && !PtInRect(&clip, { x, y })) ClipCursor(nullptr); // the game keeps the mouse in its window
         SetCursorPos(x, y);
-        if (set && old) set(old);
     });
 }
 void MouseButton(int b, bool down) {

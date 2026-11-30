@@ -432,6 +432,8 @@ static void ParseScreen(const json& k, ScreenStyle& S) {
     Get(k, "start_on", S.startOn);
     Get(k, "interact", S.interact);
     Get(k, "refocus_game", S.refocus);
+    Get(k, "hold_ms", S.holdMs);
+    S.holdMs = std::clamp(S.holdMs, 0, 2000);
     Get(k, "bar_scale", S.barScale);
     S.barScale = std::clamp(S.barScale, 0.3f, 2.f);
     Get(k, "smoothing", S.smoothing);
@@ -554,6 +556,8 @@ static void ParseWrist(const json& w, WristStyle& W, const std::string& tag, con
     std::string show;
     Get(w, "show", show);
     ParseEnum(kWristShowNames, Lower(show), W.show); // unknown: only when looked at, as before
+    Get(w, "smoothing", W.smoothing);
+    W.smoothing = std::clamp(W.smoothing, 0.f, 1.f);
     Get(w, "facing_deg", W.facingDeg);
     Get(w, "gaze_deg", W.gazeDeg);
     Get(w, "show_ms", W.showMs);
@@ -1156,6 +1160,7 @@ bool SaveMenuEdits(Profile& p, std::string& err) {
             w["face"] = EnumKey(kArmSideNames, W.face);
             w["press"] = EnumKey(kPressMethodNames, W.press);
             w["show"] = EnumKey(kWristShowNames, W.show);
+            w["smoothing"] = r2(W.smoothing);
             w["facing_deg"] = std::round(W.facingDeg);
             w["gaze_deg"] = std::round(W.gazeDeg);
             w["show_ms"] = W.showMs;
@@ -1435,7 +1440,7 @@ const char* DefaultProfileJson() {
         "z_cm": 0
       }
     },
-    "smoothing": 0.5
+    "smoothing": 0
   },
   "dock": {
     "mode": "screen_to_keyboard"
@@ -1728,8 +1733,8 @@ const char* DefaultProfileJson() {
     "columns": 3,
     "enabled": true,
     "face": "inner",
-    "facing_deg": 35,
-    "gaze_deg": 20,
+    "facing_deg": 50,
+    "gaze_deg": 50,
     "hide_ms": 350,
     "lift_m": 0.013,
     "mirror": false,
@@ -1914,8 +1919,8 @@ const char* DefaultProfileJson() {
     "columns": 3,
     "enabled": true,
     "face": "inner",
-    "facing_deg": 35,
-    "gaze_deg": 20,
+    "facing_deg": 50,
+    "gaze_deg": 50,
     "hide_ms": 350,
     "lift_m": 0.022,
     "mirror": false,

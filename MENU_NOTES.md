@@ -5,6 +5,13 @@ seen from behind (wrist_panels.cpp UpdateAlwaysVisible, no buzz / log), no look 
 the trigger was already held) gates laser, fingertip, presses and trigger blocking. Page kept when turned over.
 Installed in G:/Claude/OpenXR Companion Testing 2026-11-30; test list "TESTING NOTES 2026-11-30 always show.md".
 Also: grab ring and grab range moved from the palm to the laser start (Engine::GrabPoint, all placing grabs).
+Later 2026-11-30, same branch, untested in headset:
+- Screen mirror presses (ScreenMirror::UpdatePress): short = click (Keys::MouseClick), hold_ms (300) or a clear move = button down;
+  spot frozen within 1.5 degrees; double-click lands on the same spot. Focus: Keys::UseDesktopAt before a press AND before scrolling
+  (cause of the lost scrolling: only clicks took focus, the game took it back after 0.4 s, and the on-top headset mirror covered the
+  window; the mirror is now put behind it and back on top when the laser leaves, Keys::DesktopDone).
+- Setup of positions is one card (SetupRun.running); S_WristView and the live angles are gone. Name tags: Engine::markers.
+- Wrist panel smoothing (0.5 default, WristPanels::steady_); default cones 50/50; game hands smoothing and aim_steady default 0.
 
 # RESUME HERE (2026-11-29, later): branch live-bindings (on steady-aim; local, not pushed), untested in headset
 Build waits in G:/Claude/OpenXR Companion Testing/_new_build (the user was playing): "PUT NEW BUILD IN PLACE.bat" copies it.

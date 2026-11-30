@@ -776,6 +776,8 @@ MenuPage WristPanel(Engine& e, InGameMenu& m, int h) {
     p.rows.push_back(MenuRow::Heading("Panel"));
     p.rows.push_back(MenuRow::Number("Columns", "", [W] { return (float)W->columns; }, [edit](float v) { edit([v](WristStyle& x) { x.columns = (int)v; }); }, 1, 4, 1));
     p.rows.push_back(Cm("Size", "Width and height", [W] { return W->size; }, [edit](float v) { edit([v](WristStyle& x) { x.size = v; }); }, 0.05f, 0.3f, 0.01f));
+    p.rows.push_back(Percent("Steady the panel", "For shaky hands", [W] { return W->smoothing; },
+                             [edit](float v) { edit([v](WristStyle& x) { x.smoothing = v; }); }, 0, 1, 0.1f, "off"));
     p.rows.push_back(MenuRow::Choice("Side of the arm", "", { "Inside (palm)", "Outside (watch)" }, [W] { return (int)W->face; },
                                      [edit](int i) { edit([i](WristStyle& x) { x.face = (ArmSide)i; }); }));
     p.rows.push_back(MenuRow::Choice("Press by", "", { "Poking", "Pointing", "Both" }, [W] { return (int)W->press; },
@@ -785,8 +787,6 @@ MenuPage WristPanel(Engine& e, InGameMenu& m, int h) {
                                      { "When I look at it", "Always" }, [W] { return (int)W->show; },
                                      [edit](int i) { edit([i](WristStyle& x) { x.show = (WristShow)i; }); }));
     if (W->show == WristShow::Always) return p; // the rest is about looking at it
-    p.rows.push_back(MenuRow::Link("Try it and set it by hand", "Raise your arm and look: see when it shows, click a stick to set it",
-                                   [&e] { e.StartWristViewSetup(); }));
     MenuRow facing = MenuRow::Number("Turned toward you within", "Bigger: shows with the arm less turned", [W] { return W->facingDeg; },
                                      [edit](float v) { edit([v](WristStyle& x) { x.facingDeg = v; }); }, 10, 80, 5);
     facing.unit = "\xC2\xB0";

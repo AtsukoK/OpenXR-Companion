@@ -428,6 +428,38 @@ void DrawGuide(std::vector<uint32_t>& out, int W, int H, const std::string& text
 }
 
 // Calibrating: the grab ring at a hand (left part of the picture) and, when something is in reach, its name beside it.
+// The calibration name tags, one row each.
+void DrawMarkers(std::vector<uint32_t>& out, const CalibrationMarkers& v, const Style& st) {
+    EnsureGdi();
+    const int rows = (int)std::size(v.items), W = v.kW, H = v.kRowH * rows;
+    Bitmap bmp(W, H, PixelFormat32bppPARGB);
+    Graphics g(&bmp);
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+    g.Clear(Color(0, 0, 0, 0));
+    StringFormat center;
+    center.SetAlignment(StringAlignmentCenter);
+    center.SetLineAlignment(StringAlignmentCenter);
+    center.SetFormatFlags(StringFormatFlagsNoWrap);
+    for (int i = 0; i < rows; i++) {
+        const CalibrationMarker& m = v.items[i];
+        if (m.label.empty()) continue;
+        const float x = 6, y = i * (float)v.kRowH + 6, w = W - 12.f, h = v.kRowH - 12.f;
+        GraphicsPath box;
+        box.AddArc(x, y, h, h, 90, 180);
+        box.AddArc(x + w - h, y, h, h, 270, 180);
+        box.CloseFigure();
+        SolidBrush bg{ Color(230, 20, 24, 32) };
+        g.FillPath(&bg, &box);
+        Pen edge{ m.turnedAway ? Color(255, 240, 150, 40) : Color(255, 127, 196, 255), 5.f };
+        g.DrawPath(&edge, &box);
+        auto font = MakeFont(st, h * 0.5f, FontStyleBold);
+        SolidBrush text{ Color(255, 255, 255, 255) };
+        g.DrawString(Utf8ToW(m.label).c_str(), -1, font.get(), RectF(x, y, w, h), &center, &text);
+    }
+    Grab(bmp, out, W, H);
+}
+
 void DrawGrabHint(std::vector<uint32_t>& out, int W, int H, const std::string& label, bool active, const Style& st) {
     EnsureGdi();
     Bitmap bmp(W, H, PixelFormat32bppPARGB);

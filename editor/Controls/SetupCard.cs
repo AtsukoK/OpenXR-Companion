@@ -7,8 +7,8 @@ namespace OverviewPrototype;
 
 // Overview: "Set up your menu positions at the start of the next game?" The switch writes setup_positions.json
 // { "pending": true } next to the profiles (every game, not one profile); the layer reads it a few seconds after a game
-// starts, walks you through placing everything in the headset (guide card, A = next, B = skip), saves, and sets it to
-// false so it runs once. Written only when the switch is changed (and by the first start for a new user).
+// starts, lets you place everything in the headset until you click Done adjusting, saves, and sets it to false so it
+// runs once. Written only when the switch is changed (and by the first start for a new user).
 public class SetupCard : Border
 {
     protected override Type StyleKeyOverride => typeof(Border); // styled as a card
@@ -43,9 +43,9 @@ public class SetupCard : Border
         var sw = new ToggleSwitch { IsChecked = Pending, OnContent = "On: at the start of the next game", OffContent = "Off", FontWeight = FontWeight.SemiBold };
         var state = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush.Parse("#AAB2BF") };
         void Show() => state.Text = sw.IsChecked == true
-            ? "Next time you start a VR game, a card in the headset walks you through it: grab each thing with a grip, let go, press A for the next. B skips one. It runs once, then switches itself off."
+            ? "Next time you start a VR game: grab and move your panels where you like them with the grip, resize with the analog stick, and click Done adjusting. It runs once, then switches itself off."
             : EverRun ? "Done before. Switch it on to go through it again at the start of the next game (or use 'Calibrate Menu Positions' on your wrist panel any time)."
-                      : "Switch it on and the next game starts with a short walk-through in the headset.";
+                      : "Switch it on and the next game starts with your panels ready to be moved.";
         sw.IsCheckedChanged += (s, e) =>
         {
             bool v = sw.IsChecked == true;

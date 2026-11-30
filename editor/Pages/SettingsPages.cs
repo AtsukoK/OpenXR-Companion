@@ -330,6 +330,8 @@ public partial class SettingsPageView : UserControl
         f.AddRow("", Check("Show the mouse pointer", () => sc.Cursor, v => sc.Cursor = v));
         f.AddRow("", Check("Use the desktop by pointing at it", () => sc.Interact, v => sc.Interact = v),
             "Point at the screen: the mouse follows. Trigger = left click (hold to drag), A / X = right click, stick up/down = scroll. While pointing, those buttons don't reach the game.");
+        f.AddRow("A press becomes a hold after (ms)", Int(0, 2000, 50, () => sc.HoldMs, v => sc.HoldMs = v),
+            "Let go sooner and it's a click on the spot you pointed at, also with a shaky hand. Held longer, or moved clearly, it's a hold or a drag. 300 = the default, 0 = straight away, like a mouse button.");
         f.AddRow("Steady the screen", Num(0, 1, 0.05m, 2, () => sc.Smoothing, v => sc.Smoothing = v),
             "For shaky hands: keeps a screen on your wrist (or following your view) still while you look at it, but still follows when you really move. 0 = off, 0.5 = a good start, 1 = strongest.");
         f.AddRow("Button bar size", Num(0.3m, 2, 0.05m, 2, () => sc.BarScale, v => sc.BarScale = v),

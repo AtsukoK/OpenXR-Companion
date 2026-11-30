@@ -33,6 +33,7 @@ private:
     // A point in the world -> panel coordinates (0..1 across, 0..1 down) and depth in front of it (metres).
     void ToPanel(int h, const XrPosef& pose, Vec3 worldPoint, float& u, float& v, float& depthM) const;
 
+    PoseSmoother steady_[2];
     struct Run {
         std::vector<const Wheel*> stack;
         double condSince = -1, lostSince = -1, pressFlashUntil = 0, shownAt = 0, pointedSince = 0;

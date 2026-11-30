@@ -364,28 +364,6 @@ void TestHoldOnlyQuickBinding() {
 }
 
 // The guided setup of positions at the start of a game (setup_positions.json, in a throwaway settings folder).
-// "When the wrist panels show" on its own (from the in-headset wrist settings): the panels follow their real rule,
-// the card shows live numbers, A ends it and saves, the setup file is left alone.
-void TestWristViewSetup() {
-    std::string err;
-    Engine e;
-    e.SetProfile(ParseProfileText(DefaultProfileJson(), err));
-    Frame f;
-    double t = 0;
-    f.headValid = true;
-    f.head.position = { 0, 1.6f, 0 };
-    for (auto& h : f.h) { h.gripValid = h.aimValid = true; h.gripPose = h.aimPose = { { 0, 0, 0, 1 }, { 0, 1.2f, -0.3f } }; }
-    auto step = [&](int n = 1) { for (int i = 0; i < n; i++) { t += 0.011; f.t = t; e.Update(f); } };
-    step(500);
-    e.StartWristViewSetup();
-    step(30);
-    CHECK(e.adjust && e.wristViewTest && e.guideText.find("WHEN THE WRIST PANELS SHOW") != std::string::npos &&
-              e.guideText.find("Left:") != std::string::npos,
-          "wrist view: the step starts, panels follow their real rule, the card has a line per panel");
-    f.h[1].b1 = true; step(3); f.h[1].b1 = false; step(3);
-    CHECK(!e.adjust && !e.wristViewTest && e.setup.step < 0, "wrist view: A ends it (adjust mode off)");
-}
-
 // Modes: turning one on (toggle / on) turns the others off, unless set to be together; a held mode stacks on top;
 // the badge on the wrist panels and the wheel names the modes on; a binding only in a mode wins over the plain one.
 void TestModes() {
@@ -446,8 +424,27 @@ void TestGrabHints() {
         DrawWrist(px, 512, *e.prof, e.prof->wrist[0], e.wrist[0]);
         SavePng(px, 512, 512, L"grab_glow_wrist.png");
     }
+    { // name tags: over each thing, facing the eyes, also when it is turned away
+        const CalibrationMarker& m = e.markers.items[0];
+        Vec3 toEye = Norm(V(f.head.position) - V(m.pose.position));
+        CHECK(m.show && e.markers.items[2].show && Dot(Rotate(m.pose.orientation, { 0, 0, 1 }), toEye) > 0.99f,
+              "markers: the panel and the screen have a tag that faces you");
+        bool before = m.turnedAway;
+        XrPosef kept = f.h[0].gripPose;
+        Vec3 up = Rotate(e.wrist[0].pose.orientation, { 0, 1, 0 });
+        f.h[0].gripPose.orientation = QMul({ up.x, up.y, up.z, 0 }, kept.orientation); // the arm turned half round
+        step(60);
+        toEye = Norm(V(f.head.position) - V(m.pose.position));
+        CHECK(m.show && m.turnedAway != before && Dot(Rotate(m.pose.orientation, { 0, 0, 1 }), toEye) > 0.99f,
+              "markers: turned over the tag still faces you and says so");
+        std::vector<uint32_t> px;
+        DrawMarkers(px, e.markers, e.prof->style);
+        SavePng(px, CalibrationMarkers::kW, CalibrationMarkers::kRowH * 3, L"markers.png");
+        f.h[0].gripPose = kept;
+    }
     e.adjust = false;
     step(3);
+    CHECK(!e.markers.items[0].show && !e.markers.items[2].show, "markers: gone after calibrating");
     CHECK(!e.grabHint[1].show && !e.wrist[0].grabGlow, "grab hints: gone after calibrating");
 }
 
@@ -460,60 +457,39 @@ void TestSetupPositions() {
     _wputenv_s(L"OPENXR_COMPANION_TEST_DATA", td.c_str());
     auto slurp = [](const std::wstring& p) { std::ifstream i(p, std::ios::binary); std::stringstream s; s << i.rdbuf(); return s.str(); };
     std::string err;
-    auto run = [&](bool pending, int presses, int& stepsSeen, bool& adjustDuring, bool& guideShown, bool& aBlocked) {
+    auto run = [&](bool pending) {
         if (pending) { std::ofstream o(Engine::SetupFile(), std::ios::binary); o << "{ \"pending\": true }"; }
         else std::filesystem::remove(Engine::SetupFile(), fec);
         auto ep = std::make_unique<Engine>();
-        Engine& e = *ep;
-        e.SetProfile(ParseProfileText(DefaultProfileJson(), err));
+        ep->SetProfile(ParseProfileText(DefaultProfileJson(), err));
         Frame f;
-        double t = 0;
         f.headValid = true;
         f.head.position = { 0, 1.6f, 0 };
-        auto step = [&](int n = 1) { for (int i = 0; i < n; i++) { t += 0.011; f.t = t; e.Update(f); } };
-        step(500); // > 4 s tracked: the file is read
-        stepsSeen = (int)e.setup.steps.size();
-        adjustDuring = e.adjust;
-        guideShown = !e.guideText.empty();
-        aBlocked = e.Blocked(1, C_BTN1);
-        for (int k = 0; k < presses; k++) { f.h[1].b1 = true; step(3); f.h[1].b1 = false; step(3); }
+        for (int i = 0; i < 500; i++) { f.t += 0.011; ep->Update(f); } // > 4 s tracked: the file is read
         return ep;
     };
-    int n; bool adj, guide, blocked;
     {
-        auto ep = run(true, 0, n, adj, guide, blocked);
+        auto ep = run(true);
         Engine& e = *ep;
-        CHECK(n >= 4 && adj && guide, "setup: a pending file starts adjust mode with the guide card a few seconds in");
-        CHECK(blocked, "setup: A is kept from the game while it runs");
-        CHECK(e.guideText.find("1 of") != std::string::npos, "setup: the card says step 1 of N");
+        CHECK(e.setup.running && e.adjust && e.guideText.find("Done adjusting") != std::string::npos,
+              "setup: a pending file starts adjust mode with the card a few seconds in");
+        CHECK(!e.Blocked(1, C_BTN1), "setup: A stays with the game");
         std::vector<uint32_t> px;
         DrawGuide(px, 1400, 400, e.guideText, e.prof->style);
         SavePng(px, 1400, 400, L"setup_guide.png"); // for review
-    }
-    {
-        int all = n;
-        auto ep = run(true, all, n, adj, guide, blocked); // A through every step
-        Engine& e = *ep;
-        CHECK(!e.adjust && e.guideText.empty() && e.setup.step < 0 && e.saveRequested, "setup: A through every step ends it and saves the positions");
-        std::string f = slurp(Engine::SetupFile());
-        CHECK(f.find("\"pending\": false") != std::string::npos, "setup: afterwards the file says pending false (runs once)");
-    }
-    {
-        auto ep = run(false, 0, n, adj, guide, blocked);
-        Engine& e = *ep;
-        CHECK(!adj && !guide && e.setup.step < 0, "setup: without the file nothing happens");
-    }
-    {
-        auto ep = run(true, 0, n, adj, guide, blocked);
-        Engine& e = *ep;
         Action a;
         a.type = ActType::Adjust;
-        e.MenuRunAction(a); // the Calibrate button: adjust off
+        e.MenuRunAction(a); // Done adjusting / the Calibrate button
         Frame f;
         f.headValid = true;
         f.t = 99;
         e.Update(f);
-        CHECK(e.setup.step < 0 && e.guideText.empty(), "setup: the Calibrate button ends it early (positions kept)");
+        CHECK(!e.adjust && !e.setup.running && e.guideText.empty() && e.saveRequested, "setup: Done ends it and saves the positions");
+        CHECK(slurp(Engine::SetupFile()).find("\"pending\": false") != std::string::npos, "setup: afterwards the file says pending false (runs once)");
+    }
+    {
+        auto ep = run(false);
+        CHECK(!ep->adjust && ep->guideText.empty() && !ep->setup.running, "setup: without the file nothing happens");
     }
     _wputenv_s(L"OPENXR_COMPANION_TEST_DATA", L"");
     std::filesystem::remove_all(td, fec);

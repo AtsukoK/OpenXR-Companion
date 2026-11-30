@@ -221,6 +221,19 @@ struct GrabHintView {
     uint64_t version = 0;
 };
 
+// A name tag over something that can be placed, always facing the player. Seen only while calibrating.
+struct CalibrationMarker {
+    bool show = false, turnedAway = false;
+    std::string label;
+    XrPosef pose{ { 0, 0, 0, 1 }, { 0, 0, 0 } };
+    XrExtent2Df size{ 0, 0 };
+};
+struct CalibrationMarkers {
+    CalibrationMarker items[3]; // left wrist panel, right wrist panel, screen
+    static constexpr int kW = 640, kRowH = 88; // one picture, a row per tag
+    uint64_t version = 0;
+};
+
 class Engine {
     friend class WristPanels;
     friend class ScreenMirror;
@@ -275,25 +288,13 @@ public:
 
     // ---------------- state other parts read
     bool adjust = false;  // Adjust mode: grab wrist panels, wheels, the screen and the keyboard to place them
-    // Guided setup of positions, once, at the start of a game: the editor writes setup_positions.json
-    // { "pending": true }; this turns adjust mode on and walks through each thing to place (adjust.cpp UpdateSetup).
+    // Setup of positions, once, at the start of a game: the editor writes setup_positions.json { "pending": true };
+    // this turns adjust mode on with a card that says what to do (adjust.cpp UpdateSetup).
     struct SetupRun {
-        bool checked = false;    // the file was looked at (a few seconds after the headset is tracked)
+        bool checked = false; // the file was looked at (a few seconds after the headset is tracked)
+        bool running = false;
         double trackedSince = -1;
-        std::vector<int> steps;  // SetupStep values still to do, in order
-        int step = -1;           // index into steps; -1 = not running
-        bool placed = false;     // the current thing was grabbed and let go
-        GrabTarget prevGrab = GrabTarget::None;
-        double shownAt = 0;      // the guide card text was last rebuilt (live numbers)
     } setup;
-    // The wrist panels' viewing angles right now (for the "when it shows" setup step): how far the panel is turned
-    // away from the eyes and how far from the middle of the view it is, in degrees; valid = worked out this frame.
-    float wristFacingNow[2]{}, wristGazeNow[2]{};
-    bool wristAngleValid[2]{}, wristWouldShow[2]{};
-    bool wristViewTest = false; // in adjust mode, the panels still show only by their real rule (to try it)
-    void StartWristViewSetup(); // the "when it shows" step on its own (from the in-headset wrist settings)
-    bool wristViewAsked = false;
-    void RunWristViewSetup();
     std::string guideText;    // the guide card in view: title \n body \n footer (empty = hidden)
     uint64_t guideVersion = 0;
     static std::wstring SetupFile();
@@ -304,9 +305,8 @@ public:
     void OffsetsChanged() { offsetsPanel.Changed(); } // saved a moment later
     void OffsetsAction(const Action& a); // panel, enable, on, off, grab, reset
     void Toast(const std::string& s, double sec = 2.0);
-    void UpdateSetup();               // guided setup of positions (adjust.cpp)
-    void SetupShow();
-    void SetupFinish(bool completed);
+    void UpdateSetup();               // setup of positions at the start of a game (adjust.cpp)
+    void SetupFinish();
     // Where a hand's poking fingertip is (the corrected laser start, moved by the pointer's fingertip settings).
     Vec3 FingertipPos(int hand) const;
     // Where a hand's grip grabs things from when placing them: where its laser starts (the grab ring shows it there).
@@ -322,6 +322,8 @@ public:
     // Run an action from the in-game menu (adjust mode, headset mirror...), as if a button had fired it.
     void MenuRunAction(const Action& a) { RunAction(a, 1, -1, false); }
     GrabHintView grabHint[2]; // calibrating: the ring at each hand (overlay reads it)
+    CalibrationMarkers markers; // calibrating: name tags over the wrist panels and the screen
+    void UpdateCalibrationMarkers();
     void UpdateGrabHints();   // adjust.cpp: what each hand's grip would grab now (same ranges and order as the grabs)
     bool ModeOn(const std::string& l) const { return layers.count(l) > 0; }
     // Every mode the profile knows: from bindings (only in / off in, turn on), wheel and wrist items, the modes list.

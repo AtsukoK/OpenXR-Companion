@@ -258,6 +258,112 @@ bool ScreenMirror::Ray(int h, float& u, float& v, float& t) const {
     return true;
 }
 
+int ScreenMirror::HoverHand() const { return e.screen.hoverHand; }
+
+bool ScreenMirror::IsSeenFromFront() const {
+    if (!e.fr.headValid) return true;
+    Vec3 n = Rotate(e.screen.pose.orientation, { 0, 0, 1 });
+    return Dot(n, V(e.fr.head.position) - V(e.screen.pose.position)) > 0.f;
+}
+
+bool ScreenMirror::IsInFrontOf(int hand, float distanceM) const {
+    if (IsPressing(hand)) return true;
+    float u, v, t;
+    if (!e.screen.interactive || !Ray(hand, u, v, t)) return false;
+    return t < distanceM && u >= 0 && u <= 1 && v >= 0 && v <= 1;
+}
+
+void ScreenMirror::DesktopPixel(float u, float v, int& x, int& y) const {
+    x = e.screen.monX + std::min(e.screen.monW - 1, (int)(u * e.screen.monW));
+    y = e.screen.monY + std::min(e.screen.monH - 1, (int)(v * e.screen.monH));
+}
+
+// Near enough to be a shaky hand rather than a move: about 1.5 degrees of the laser.
+bool ScreenMirror::IsSameSpot(float u0, float v0, float u1, float v1, float distanceM) const {
+    float w = e.screen.widthM, h = e.screen.widthM * e.screen.aspect;
+    float dx = (u1 - u0) * w, dy = (v1 - v0) * h;
+    float slopM = std::max(0.026f * distanceM, 0.012f * w);
+    return dx * dx + dy * dy <= slopM * slopM;
+}
+
+// Trigger = left, A / X = right. Sets x, y to where the mouse belongs now.
+void ScreenMirror::UpdatePress(int hand, float u, float v, float distanceM, int& x, int& y) {
+    Press& P = run_.press;
+    const double holdSec = e.prof->screen.holdMs / 1000.0;
+    float pull = e.fr.h[hand].trig;
+    if (pull < 0.1f)
+        run_.pullAt = -1;
+    else if (run_.pullAt < 0) {
+        run_.pullAt = e.now;
+        run_.pullU = u;
+        run_.pullV = v;
+    }
+    auto pressed = [&](int comp) { return (bool)e.cur[hand][comp][F_PRESS]; };
+    auto justPressed = [&](int comp) { return e.cur[hand][comp][F_PRESS] && !e.prev[hand][comp][F_PRESS]; };
+    const int comps[2] = { C_TRIGGER, C_BTN1 };
+    for (int b = 0; b < 2 && !P.active; b++) { // only a fresh press while pointing, so a held game trigger doesn't click
+        if (!justPressed(comps[b])) continue;
+        P = Press{};
+        P.active = true;
+        P.button = b;
+        P.at = e.now;
+        P.u = u;
+        P.v = v;
+        bool pullSpot = b == 0 && run_.pullAt >= 0 && e.now - run_.pullAt < 0.4 && IsSameSpot(run_.pullU, run_.pullV, u, v, distanceM);
+        if (pullSpot) {
+            P.u = run_.pullU;
+            P.v = run_.pullV;
+        }
+        bool again = b == 0 && e.now - run_.lastClickAt < 0.5 && IsSameSpot(run_.lastClickU, run_.lastClickV, u, v, distanceM);
+        if (again) {
+            P.u = run_.lastClickU;
+            P.v = run_.lastClickV;
+        }
+        run_.clicked = true;
+        if (e.prof->haptics) e.haptics.push_back({ hand, e.prof->hapticAmp, 0.02f });
+        DesktopPixel(P.u, P.v, x, y);
+        Keys::UseDesktopAt(x, y, e.screen.source == ScreenSource::Window ? e.screen.hwnd : 0);
+    }
+    DesktopPixel(u, v, x, y);
+    if (!P.active) return;
+
+    auto setDown = [&](bool down) {
+        Keys::MouseButton(P.button, down);
+        (P.button == 0 ? run_.mouseL : run_.mouseR) = down;
+        P.isDown = down;
+    };
+    auto goToSpot = [&] {
+        DesktopPixel(P.u, P.v, x, y);
+        if (x == run_.lastMx && y == run_.lastMy) return;
+        Keys::MouseTo(x, y);
+        run_.lastMx = x;
+        run_.lastMy = y;
+    };
+    if (!pressed(comps[P.button])) {
+        P.active = false;
+        if (P.isDown) {
+            if (!P.moved) goToSpot();
+            setDown(false);
+            return;
+        }
+        goToSpot();
+        Keys::MouseClick(P.button);
+        run_.lastClickAt = e.now;
+        run_.lastClickU = P.u;
+        run_.lastClickV = P.v;
+        return;
+    }
+    const double kSettleSec = 0.1; // the jerk of pressing isn't a move
+    bool movedAway = e.now - P.at >= kSettleSec && !IsSameSpot(P.u, P.v, u, v, distanceM);
+    if (holdSec <= 0.0) movedAway = true; // set to act like a plain mouse button
+    if (!P.isDown && (movedAway || e.now - P.at >= holdSec)) {
+        goToSpot(); // the hold or drag starts where it was pressed
+        setDown(true);
+    }
+    if (movedAway) P.moved = true;
+    DesktopPixel(P.moved ? u : P.u, P.moved ? v : P.v, x, y);
+}
+
 // Point at the screen to move the mouse; trigger = left button, A/X = right button, stick = scroll.
 void ScreenMirror::Interact() {
     const ScreenStyle& S = e.prof->screen;
@@ -267,28 +373,34 @@ void ScreenMirror::Interact() {
     e.screen.interactive = S.interact && e.screen.on && e.screen.poseValid && !e.adjust && !e.wr.open &&
                            !(e.kb.visible && e.keyboard.OpenedAt() > e.now - 0.25) &&
                            e.screen.monW > 0; // works next to the open keyboard too
+    if (!IsSeenFromFront() && !run_.press.active) e.screen.interactive = false; // it isn't drawn from behind
     UpdateUi();
     if (run_.uiHand >= 0 || e.screen.pickOpen) e.screen.interactive = false; // the bar or the picker has the laser
     int hand = -1;
-    float hu = 0, hv = 0;
+    float hu = 0, hv = 0, distanceM = 1.f;
     if (e.screen.interactive) {
         int order[2] = { e.screen.hoverHand >= 0 ? e.screen.hoverHand : 1, e.screen.hoverHand >= 0 ? 1 - e.screen.hoverHand : 0 };
         for (int g : order) {
             if (onWrist && g == wh) continue; // the arm it sits on can't point at it
-            if (e.kb.visible && e.kb.hover[g] >= 0 && !(g == e.screen.hoverHand && (run_.mouseL || run_.mouseR)))
+            if (e.kb.visible && e.kb.hover[g] >= 0 && !(g == e.screen.hoverHand && run_.press.active))
                 continue; // pointing at a key: the keyboard has it
             float u, v, t;
             if (!Ray(g, u, v, t)) continue;
-            bool held = g == e.screen.hoverHand && (run_.mouseL || run_.mouseR); // dragging keeps going past the edge
+            bool held = g == e.screen.hoverHand && run_.press.active; // dragging keeps going past the edge
+            const WristView& panel = e.wrist[1 - g]; // a wrist panel button in front of the screen goes first
+            if (!held && panel.visible && panel.hover >= 0) continue;
             if (held || (u >= 0 && u <= 1 && v >= 0 && v <= 1)) {
                 hand = g;
                 hu = std::clamp(u, 0.f, 1.f);
                 hv = std::clamp(v, 0.f, 1.f);
+                distanceM = t;
                 break;
             }
         }
     }
     auto release = [&] {
+        run_.press.active = false;
+        run_.pullAt = -1;
         if (run_.mouseL) {
             Keys::MouseButton(0, false);
             run_.mouseL = false;
@@ -304,50 +416,27 @@ void ScreenMirror::Interact() {
         release();
         run_.lastMx = run_.lastMy = -1;
         run_.wheelAcc = 0;
-        if (run_.clicked && e.kb.visible)
+        if ((run_.clicked || run_.usedDesktop) && e.kb.visible)
             run_.leftAt = -1; // typing into the desktop: keep its focus
-        else if (run_.clicked) {
+        else if (run_.clicked || run_.usedDesktop) {
             if (run_.leftAt < 0)
                 run_.leftAt = e.now;
             else if (e.now - run_.leftAt > 0.4) {
                 if (S.refocus) Keys::FocusGameNow();
-                run_.clicked = false;
+                Keys::DesktopDone();
+                run_.clicked = run_.usedDesktop = false;
                 run_.leftAt = -1;
             }
         }
         return;
     }
     run_.leftAt = -1;
-    int x = e.screen.monX + std::min(e.screen.monW - 1, (int)(hu * e.screen.monW));
-    int y = e.screen.monY + std::min(e.screen.monH - 1, (int)(hv * e.screen.monH));
+    int x, y;
+    UpdatePress(hand, hu, hv, distanceM, x, y);
     if (x != run_.lastMx || y != run_.lastMy) {
         Keys::MouseTo(x, y);
         run_.lastMx = x;
         run_.lastMy = y;
-    }
-    // buttons: press only on a fresh press while pointing, so a held game trigger doesn't click
-    bool trig = e.cur[hand][C_TRIGGER][F_PRESS], trigEdge = trig && !e.prev[hand][C_TRIGGER][F_PRESS];
-    bool b1 = e.cur[hand][C_BTN1][F_PRESS], b1Edge = b1 && !e.prev[hand][C_BTN1][F_PRESS];
-    if ((trigEdge || b1Edge) && e.screen.source == ScreenSource::Window && e.screen.hwnd) Keys::BringToFront(e.screen.hwnd);
-    if (trigEdge && !run_.mouseL) {
-        Keys::MouseButton(0, true);
-        run_.mouseL = true;
-        run_.clicked = true;
-        if (e.prof->haptics) e.haptics.push_back({ hand, e.prof->hapticAmp, 0.02f });
-    }
-    if (!trig && run_.mouseL) {
-        Keys::MouseButton(0, false);
-        run_.mouseL = false;
-    }
-    if (b1Edge && !run_.mouseR) {
-        Keys::MouseButton(1, true);
-        run_.mouseR = true;
-        run_.clicked = true;
-        if (e.prof->haptics) e.haptics.push_back({ hand, e.prof->hapticAmp, 0.02f });
-    }
-    if (!b1 && run_.mouseR) {
-        Keys::MouseButton(1, false);
-        run_.mouseR = false;
     }
     float sy = e.fr.h[hand].sy;
     float dt = (float)std::clamp(e.now - e.lastNow, 0.0, 0.1);
@@ -355,6 +444,10 @@ void ScreenMirror::Interact() {
         run_.wheelAcc += sy * dt * 10.f;
     else
         run_.wheelAcc = 0; // up to 10 notches a second
+    if (std::fabs(run_.wheelAcc) >= 1.f) { // the window under the laser scrolls, not the game
+        Keys::UseDesktopAt(x, y, e.screen.source == ScreenSource::Window ? e.screen.hwnd : 0);
+        run_.usedDesktop = true;
+    }
     while (run_.wheelAcc >= 1.f) {
         Keys::MouseWheel(120);
         run_.wheelAcc -= 1.f;
@@ -533,8 +626,8 @@ void ScreenMirror::BarActivate(ScreenBarButton button) {
 void ScreenMirror::UpdateUi() {
     run_.uiHand = -1;
     // In adjust mode the bar stays as one "Done" button (the screen shows then even while off).
-    bool live =
-        e.screen.shown && e.screen.poseValid && (e.adjust || (e.screen.on && !e.wr.open)) && !e.kb.visible && e.prof->screen.interact;
+    bool usable = e.adjust || (e.screen.on && !e.wr.open && e.prof->screen.interact);
+    bool live = e.screen.shown && e.screen.poseValid && usable && !e.kb.visible && IsSeenFromFront();
     if (!live) {
         if (e.screen.barVisible || e.screen.pickOpen) {
             e.screen.barVisible = e.screen.pickOpen = false;
@@ -581,6 +674,7 @@ void ScreenMirror::UpdateUi() {
     bool pointedAt = false;
     for (int g = 0; g < 2; g++) {
         if (onWrist && g == wh) continue;
+        if (IsPressing(g)) continue; // dragging across the bar
         float u, v;
         if (e.screen.pickOpen && PanelRay(g, e.screen.pickPose, e.screen.pickW, e.screen.pickH, u, v)) {
             std::vector<Cell> cells;
