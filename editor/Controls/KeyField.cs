@@ -17,7 +17,7 @@ public class KeyField : StackPanel
     readonly Button board = new() { Content = "⌨ Keyboard / mouse…" };
     readonly Button addRec = new() { Content = "+ Record another key" };
     readonly Button addBoard = new() { Content = "+ Add from keyboard / mouse…" };
-    readonly TextBlock together = new() { Foreground = Brush.Parse("#9AA4B2"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 360 };
+    readonly WrapPanel together = new() { MaxWidth = 460 }; // "Pressed together:" + one button per key, its ✕ removes that key
     bool recording;
     string appendTo; // while recording an added key: the keys that were in the box before (null = replace)
     string lastMod;
@@ -81,11 +81,29 @@ public class KeyField : StackPanel
         ["Mouse5"] = "Mouse button 5", ["WheelUp"] = "Scroll up", ["WheelDown"] = "Scroll down",
     };
 
-    // Says in words what a combo of two or more presses: "Pressed together: Left click + X".
+    // Says in words what a combo of two or more presses ("Pressed together: Left click ✕  X ✕"); a key's button removes it.
     void ShowTogether()
     {
+        together.Children.Clear();
         var parts = Value.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        together.Text = parts.Length < 2 ? "" : "Pressed together: " + string.Join(" + ", parts.Select(p => Friendly.TryGetValue(p, out var f) ? f : p));
+        together.IsVisible = parts.Length >= 2;
+        if (parts.Length < 2)
+            return;
+        together.Children.Add(new TextBlock { Text = "Pressed together:", Foreground = Brush.Parse("#9AA4B2"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 4) });
+        foreach (var p in parts)
+        {
+            string name = Friendly.TryGetValue(p, out var f) ? f : p;
+            var x = new Button { Content = name + "  ✕", Margin = new Thickness(0, 0, 6, 4), Padding = new Thickness(8, 2) };
+            ToolTip.SetTip(x, "Remove " + name + " from the keys");
+            string key = p;
+            x.Click += (s, e) =>
+            {
+                var left = Value.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                                .Where(k => !string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
+                text.Text = string.Join("+", left); // TextChanged redraws this line and saves
+            };
+            together.Children.Add(x);
+        }
     }
 
     void Stop()
