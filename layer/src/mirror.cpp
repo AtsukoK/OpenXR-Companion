@@ -351,21 +351,36 @@ bool HeadsetMirror::PrepareWindow(HWND h, float& W, float& H) {
         ComPtr<IDXGIFactory2> fac;
         if (SUCCEEDED(dev.As(&dx)) && SUCCEEDED(dx->GetAdapter(&ad)) &&
             SUCCEEDED(ad->GetParent(IID_PPV_ARGS(&fac)))) {
+            // Blit model first: the desktop always composes such a window itself. A flip-model window can be put on a
+            // hardware overlay plane, and screen recorders (ShadowPlay) then sometimes grab a half-swapped frame:
+            // striped, repeated copies across the top of the recording while the window itself looks fine.
+            // Flip model only when a device refuses the blit model.
             DXGI_SWAP_CHAIN_DESC1 sd{};
             sd.Width = clientW;
             sd.Height = clientH;
-            sd.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+            sd.Format = DXGI_FORMAT_B8G8R8A8_UNORM_SRGB; // blit model: the sRGB format goes on the buffer itself
             sd.SampleDesc.Count = 1;
             sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-            sd.BufferCount = 2;
+            sd.BufferCount = 1;
             sd.Scaling = DXGI_SCALING_STRETCH;
-            sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+            sd.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
             sd.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
             HRESULT hr = fac->CreateSwapChainForHwnd(dev.Get(), h, &sd, nullptr, nullptr, &chain);
+            flipModel = false;
+            if (FAILED(hr)) {
+                Log("mirror: blit swapchain refused 0x%08lx, using flip model", hr);
+                sd.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+                sd.BufferCount = 2;
+                sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+                hr = fac->CreateSwapChainForHwnd(dev.Get(), h, &sd, nullptr, nullptr, &chain);
+                flipModel = true;
+            }
             if (FAILED(hr))
                 Log("mirror: swapchain failed 0x%08lx", hr);
-            else
+            else {
                 fac->MakeWindowAssociation(h, DXGI_MWA_NO_ALT_ENTER);
+                Log("mirror: window swapchain %s model", flipModel ? "flip" : "blit");
+            }
         }
         if (!chain) {
             failed = true;
@@ -381,7 +396,7 @@ bool HeadsetMirror::PrepareWindow(HWND h, float& W, float& H) {
         ComPtr<ID3D11Texture2D> bb;
         if (SUCCEEDED(chain->GetBuffer(0, IID_PPV_ARGS(&bb)))) {
             D3D11_RENDER_TARGET_VIEW_DESC rd{};
-            rd.Format = DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
+            rd.Format = DXGI_FORMAT_B8G8R8A8_UNORM_SRGB; // the buffer's own format (blit) or an sRGB view of it (flip)
             rd.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
             dev->CreateRenderTargetView(bb.Get(), &rd, &rtv);
         }

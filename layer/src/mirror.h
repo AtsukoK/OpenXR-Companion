@@ -76,6 +76,7 @@ private:
     template <class T> using Com = Microsoft::WRL::ComPtr<T>;
     Com<ID3D11Device> dev;
     Com<IDXGISwapChain1> chain;
+    bool flipModel = false; // the window swapchain fell back to the flip model (see PrepareWindow)
     Com<ID3D11RenderTargetView> rtv;
     Com<ID3D11VertexShader> vs;
     Com<ID3D11PixelShader> ps;
