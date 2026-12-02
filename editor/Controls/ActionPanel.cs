@@ -235,7 +235,7 @@ public class ActionPanel : Form
             case ActionType.SteadyAim:
             case ActionType.BindingLabels:
             case ActionType.PressFeed:
-                if (Choices.SwitchModes.All(c => c.Code != a.Mode) || (InWheel && a.Mode == "hold"))
+                if (Choices.SwitchModesFor(a.Type).All(c => c.Code != a.Mode) || (InWheel && a.Mode == "hold"))
                     a.Mode = InWheel ? "toggle" : "hold";
                 break;
             case ActionType.ControllerOffsets:
@@ -271,7 +271,7 @@ public class ActionPanel : Form
         screenMon.Code = a.Monitor?.ToString() ?? "";
         screenWin.Text = a.Window ?? "";
         mirMode.Code = a.Type == ActionType.HeadsetMirror && !string.IsNullOrEmpty(a.Mode) ? a.Mode : "toggle";
-        switchMode.SetChoices(InWheel ? Choices.SwitchModes.Where(c => c.Code != "hold").ToArray() : Choices.SwitchModes);
+        switchMode.SetChoices(InWheel ? Choices.SwitchModesFor(a.Type).Where(c => c.Code != "hold").ToArray() : Choices.SwitchModesFor(a.Type));
         switchMode.Code = ActionType.IsSwitch(a.Type) && !string.IsNullOrEmpty(a.Mode) && !(InWheel && a.Mode == "hold") ? a.Mode : (InWheel ? "toggle" : "hold");
         offMode.Code = a.Type == ActionType.ControllerOffsets && !string.IsNullOrEmpty(a.Mode) ? a.Mode : "panel";
         loading = false;

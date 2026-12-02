@@ -103,6 +103,7 @@ bool Engine::IsOn(const Action& a) const {
     case ActType::Offsets:
         return (a.mode == ActMode::Panel && offView.open) || ((a.mode == ActMode::Enable || a.mode == ActMode::On) && offs.enabled);
     case ActType::SteadyAim:
+        if (a.mode == ActMode::Enable) return steadyAimAllowed;
         return a.mode != ActMode::Off && steadyAim.On();
     case ActType::BindingLabels:
         return a.mode != ActMode::Off && bindingDisplay.labels.On();
@@ -469,6 +470,12 @@ HeldSwitch& Engine::SwitchOf(ActType t) {
 
 // Held: on while the controller button is. A wheel item, a tap or a double-tap has nothing to hold, so it switches.
 bool Engine::SwitchAction(const Action& a, int bi) {
+    if (a.type == ActType::SteadyAim && a.mode == ActMode::Enable) {
+        steadyAimAllowed = !steadyAimAllowed;
+        Log("Steady aim %s (master switch)", steadyAimAllowed ? "allowed" : "blocked");
+        Toast(steadyAimAllowed ? "Steady aim allowed" : "Steady aim OFF: no button turns it on", 1.5);
+        return false;
+    }
     HeldSwitch& sw = SwitchOf(a.type);
     bool canHold = bi >= 0 && prof->bindings[bi].gesture != Gesture::Tap && prof->bindings[bi].gesture != Gesture::DoubleTap;
     if (a.mode == ActMode::Hold && canHold) {

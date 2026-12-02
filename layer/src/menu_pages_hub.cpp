@@ -577,6 +577,7 @@ MenuPage ItemAction(Engine& e, InGameMenu& m, const ItemListRef& ref, int index)
     simple("Headset mirror (on / off)", "The window on the desktop showing your view", ActType::Mirror, ActMode::Toggle, "Mirror");
     simple("Controller offsets panel", "", ActType::Offsets, ActMode::Panel, "Offsets");
     simple("Steady aim (long shots) on / off", "Extra steady hands", ActType::SteadyAim, ActMode::Toggle, "Steady aim");
+    simple("Steady aim allowed (master on / off)", "Off: no button turns steady aim on", ActType::SteadyAim, ActMode::Enable, "Steady allowed");
     simple("My bindings around the controllers on / off", "", ActType::BindingLabels, ActMode::Toggle, "My bindings");
     simple("My presses on the wrist panels on / off", "", ActType::PressFeed, ActMode::Toggle, "My presses");
     simple("Adjust mode", "Grab wheels, panels and the keyboard to place them", ActType::Adjust, ActMode::Toggle, "Adjust");

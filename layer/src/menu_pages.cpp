@@ -60,7 +60,7 @@ std::string PartName(int hand, int comp, ControllerKind kind) {
 
 // What a binding does, short: "Key: Space (hold)", "Controller: Right B", "Opens wheel 'right'".
 std::string ActionWords(const Action& a) {
-    std::string mode = a.mode == ActMode::Hold ? " (hold)" : a.mode == ActMode::Toggle ? " (toggle)" : "";
+    std::string mode = a.mode == ActMode::Hold ? " (hold)" : a.mode == ActMode::Toggle ? " (toggle)" : a.mode == ActMode::Enable ? " allowed (master on / off)" : "";
     switch (a.type) {
     case ActType::Key:
         return a.keys.empty() ? "No key set" : "Key: " + a.keys + mode;
@@ -588,6 +588,7 @@ MenuPage WhatHappens(Engine& e, InGameMenu& m, int index, bool tap) {
     simple("Controller offsets panel", "Fix hand / gun aim", ActType::Offsets, ActMode::Panel, "controller offsets");
     simple("Steady aim (long shots)", tap ? "Extra steady hands on / off" : "Extra steady hands while held; the game gets the button too",
            ActType::SteadyAim, tap ? ActMode::Toggle : ActMode::Hold, "steady aim");
+    if (tap) simple("Steady aim allowed (master on / off)", "Off: no button turns steady aim on", ActType::SteadyAim, ActMode::Enable, "steady aim allowed");
     simple("Show my bindings around the controllers", tap ? "On / off" : "On / off (held: change it in the editor)", ActType::BindingLabels, ActMode::Toggle, "my bindings");
     simple("Show my presses on the wrist panels", "What was pressed and the key the game got", ActType::PressFeed, ActMode::Toggle, "my presses");
     simple("Adjust mode", "Grab wheels, panels and the keyboard to place them", ActType::Adjust, ActMode::Toggle, "adjust mode");

@@ -217,8 +217,10 @@ static Action ParseAction(const json& j, const std::string& ctx) {
     }
     if (IsHeldSwitch(a.type)) {
         if (a.mode == ActMode::Tap) a.mode = ActMode::Hold;
-        if (a.mode != ActMode::Hold && a.mode != ActMode::Toggle && a.mode != ActMode::On && a.mode != ActMode::Off)
-            throw std::runtime_error(ctx + ": " + t + " mode must be hold, toggle, on or off");
+        if (a.type == ActType::SteadyAim && a.mode == ActMode::Enable) {
+        } // steady aim's master switch: allows or blocks every steady aim button
+        else if (a.mode != ActMode::Hold && a.mode != ActMode::Toggle && a.mode != ActMode::On && a.mode != ActMode::Off)
+            throw std::runtime_error(ctx + ": " + t + " mode must be hold, toggle, on or off" + std::string(a.type == ActType::SteadyAim ? " (or enable)" : ""));
     }
     if (a.type == ActType::Layer && a.mode == ActMode::Tap) a.mode = ActMode::Toggle;
     if (j.contains("target")) {

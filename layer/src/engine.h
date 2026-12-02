@@ -264,7 +264,8 @@ public:
     StickFilter stickFilter[2];
     // The pose the game's grip (kind 0) or aim (kind 1) space of a hand is moved by; false = leave it.
     bool OffsetPose(int hand, int kind, XrPosef& out) const;
-    bool SteadyAimOn() const { return steadyAim.On(); } // extra steadying for long shots
+    bool SteadyAimOn() const { return steadyAimAllowed && steadyAim.On(); } // extra steadying for long shots
+    bool steadyAimAllowed = true; // the master switch (steady_aim, mode enable); for this session, starts allowed
     OffsetStyle offs; // live controller offsets (from the profile, changed in the headset)
 
     // ---------------- what the overlay draws (each view has a version that changes with its look)

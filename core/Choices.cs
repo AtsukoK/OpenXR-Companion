@@ -134,6 +134,9 @@ public static class Choices
     };
     // Steady aim, my bindings and my presses on a controller button; a wheel item or panel button has nothing to hold (no "hold" there).
     public static readonly Choice[] SwitchModes = { new("hold", "Only while held"), new("toggle", "Press: on / off"), new("on", "Turn it on"), new("off", "Turn it off") };
+    // steady aim also has a master switch: off, no steady aim button turns it on
+    public static readonly Choice[] SteadyModes = SwitchModes.Append(new("enable", "Press: allow / block steady aim (master switch)")).ToArray();
+    public static Choice[] SwitchModesFor(string type) => type == ActionType.SteadyAim ? SteadyModes : SwitchModes;
     public static readonly Choice[] MirrorModes = { new("toggle", "Turn it on / off"), new("on", "Turn it on"), new("off", "Turn it off") };
     public static readonly Choice[] ScreenPlaces =
     {

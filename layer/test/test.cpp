@@ -2393,6 +2393,23 @@ int main(int argc, char** argv) {
             bool switched = e.SteadyAimOn();
             e.MenuRunAction(sw);
             CHECK(switched && !e.SteadyAimOn(), "steady aim: a wheel or panel button switches it on and off");
+            Action master;
+            master.type = ActType::SteadyAim;
+            master.mode = ActMode::Enable;
+            e.MenuRunAction(master); // blocked
+            frame(1);
+            bool heldWhileBlocked = e.SteadyAimOn();
+            frame(0);
+            e.MenuRunAction(sw);
+            bool switchedWhileBlocked = e.SteadyAimOn();
+            e.MenuRunAction(sw);
+            e.MenuRunAction(master); // allowed again
+            frame(1);
+            CHECK(!heldWhileBlocked && !switchedWhileBlocked && e.SteadyAimOn(),
+                  "steady aim: the master switch blocks every steady aim button, and allows them again");
+            frame(0);
+            auto mq = ParseProfileText(R"({ "bindings": [ { "name": "m", "input": "right.a", "action": { "type": "steady_aim", "mode": "enable" } } ] })", err);
+            CHECK(mq != nullptr && mq->bindings[0].action.mode == ActMode::Enable, ("steady aim: mode enable is read from the profile " + err).c_str());
         }
     }
     // ---------------- hand-placed positions are saved and read back
