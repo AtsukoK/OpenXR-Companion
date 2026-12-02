@@ -3,21 +3,20 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
 
 namespace OverviewPrototype;
 
-// A key or combo ("Ctrl+S", "F5", "LMB") with Record key and a Mouse menu. Same names as the WinForms KeyBox.
-// "+ Add another key" adds a key (recorded, from the keyboard picture or a mouse button) to the same box, so
-// "LMB+X" can be built without typing; the line beside it says what gets pressed together.
+// A key or combo ("Ctrl+S", "F5", "LMB") with Record key and the keyboard / mouse picture. Same names as the WinForms KeyBox.
+// The "+" buttons add a key (recorded, or from the picture, which has the mouse buttons too) to the same box, so
+// "LMB+X" can be built without typing; the line under them says what gets pressed together.
 public class KeyField : StackPanel
 {
     public event Action Changed;
     readonly TextBox text = new() { Width = 200 };
     readonly Button rec = new() { Content = "Record key" };
-    readonly Button mouse = new() { Content = "Mouse ▾" };
-    readonly Button board = new() { Content = "⌨ Keyboard…" };
-    readonly Button addKey = new() { Content = "+ Add another key ▾", Classes = { "link" } };
+    readonly Button board = new() { Content = "⌨ Keyboard / mouse…" };
+    readonly Button addRec = new() { Content = "+ Record another key" };
+    readonly Button addBoard = new() { Content = "+ Add from keyboard / mouse…" };
     readonly TextBlock together = new() { Foreground = Brush.Parse("#9AA4B2"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 360 };
     bool recording;
     string appendTo; // while recording an added key: the keys that were in the box before (null = replace)
@@ -28,45 +27,28 @@ public class KeyField : StackPanel
     {
         Orientation = Orientation.Vertical;
         Spacing = 4;
-        Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { text, rec, board, mouse } });
-        Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { addKey, together } });
-        ToolTip.SetTip(addKey, "Add one more key or mouse button to this one. They are all pressed together (e.g. Left click + X).");
-        var addMenu = new MenuFlyout();
-        var addRec = new MenuItem { Header = "Record a key (press it on your keyboard)" };
-        addRec.Click += (s, e) => Dispatcher.UIThread.Post(() => StartRecording(Value), DispatcherPriority.Background); // after the menu has closed, so it keeps focus
-        addMenu.Items.Add(addRec);
-        var addBoard = new MenuItem { Header = "Pick it on the keyboard picture…" };
-        addBoard.Click += async (s, e) =>
-        {
-            var k = await KeyboardPicker.Show(this, null);
-            if (k != null) { text.Text = Join(Value, k); Changed?.Invoke(); }
-        };
-        addMenu.Items.Add(addBoard);
-        addMenu.Items.Add(new Separator());
-        ToolTip.SetTip(board, "Click the key on a keyboard picture (easy with a VR pointer).");
+        Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { text, rec, board } });
+        Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { addRec, addBoard } });
+        Children.Add(together);
+        ToolTip.SetTip(board, "Click the key or mouse button on a keyboard picture (easy with a VR pointer).");
+        ToolTip.SetTip(addRec, "Press one more key on your keyboard; it is added to the keys above. They are all pressed together.");
+        ToolTip.SetTip(addBoard, "Pick one more key or mouse button on the picture; it is added to the keys above. They are all pressed together (e.g. Left click + X).");
         board.Click += async (s, e) =>
         {
             var k = await KeyboardPicker.Show(this, text.Text);
             if (k != null) { text.Text = k; Changed?.Invoke(); }
+        };
+        addRec.Click += (s, e) => StartRecording(Value);
+        addBoard.Click += async (s, e) =>
+        {
+            var k = await KeyboardPicker.Show(this, null);
+            if (k != null) { text.Text = Join(Value, k); Changed?.Invoke(); }
         };
         text.TextChanged += (s, e) => { Check(); ShowTogether(); if (!recording) Changed?.Invoke(); };
         rec.Click += (s, e) => StartRecording(null);
         text.LostFocus += (s, e) => Stop();
         text.AddHandler(KeyDownEvent, OnKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         text.AddHandler(KeyUpEvent, OnKeyUp, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        var menu = new MenuFlyout();
-        foreach (var (code, name) in new[] { ("LMB", "Left click"), ("RMB", "Right click"), ("MMB", "Middle click"), ("Mouse4", "Mouse button 4"),
-                                             ("Mouse5", "Mouse button 5"), ("WheelUp", "Scroll up"), ("WheelDown", "Scroll down") })
-        {
-            var item = new MenuItem { Header = name };
-            item.Click += (s, e) => { text.Text = code; Changed?.Invoke(); };
-            menu.Items.Add(item);
-            var add = new MenuItem { Header = name };
-            add.Click += (s, e) => { text.Text = Join(Value, code); Changed?.Invoke(); };
-            addMenu.Items.Add(add);
-        }
-        mouse.Flyout = menu;
-        addKey.Flyout = addMenu;
         ShowTogether();
     }
 
@@ -77,7 +59,8 @@ public class KeyField : StackPanel
         appendTo = string.IsNullOrWhiteSpace(keepKeys) ? null : keepKeys;
         recording = true;
         lastMod = null;
-        rec.Content = appendTo == null ? "Press a key..." : "Press the key to add...";
+        rec.Content = "Press a key...";
+        if (appendTo != null) addRec.Content = "Press the key to add...";
         text.Background = Record;
         text.Focus();
     }
@@ -112,6 +95,7 @@ public class KeyField : StackPanel
         recording = false;
         appendTo = null;
         rec.Content = "Record key";
+        addRec.Content = "+ Record another key";
         Check();
     }
 

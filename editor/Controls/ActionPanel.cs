@@ -79,7 +79,7 @@ public class ActionPanel : Form
             },
         });
         ToolTip.SetTip(what, "Pick what it does: press a key, open a wheel, show the desktop...");
-        lKeys = AddRow("Key", keys, "Click Record key, then press the key or combo on your keyboard. Or pick a mouse button.");
+        lKeys = AddRow("Key", keys, "Click Record key, then press the key or combo on your keyboard. Or pick a key or mouse button on Keyboard / mouse. The + buttons add more keys that are pressed together (e.g. Left click + X).");
         lKeyMode = AddRow("Key behavior", keyMode);
         var addStep = new Button { Content = "⌨ Add a key…" };
         addStep.Click += async (s, e) =>
