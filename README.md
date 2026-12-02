@@ -109,7 +109,8 @@ The bar on the left goes to each part: Overview, Settings, Controllers, All bind
 - **Wrist panels that always show** (optional, per arm): they hide only when seen from behind, and the laser shows only while you point at or near them.
 - **Show my bindings / Show my presses** (optional): cards around the controllers with what your buttons do right now, and a strip above the wrist panels with what you just pressed.
 - **Steady aim** (optional): extra steady hands while you hold a button, for scopes and long shots.
-- **Click to pick:** next to *Record key*, **⌨ Keyboard…** shows a whole keyboard (and the mouse buttons) to click; next to every controller button, **🎮 Pick…** shows the controllers to click. Easy with a VR pointer on the screen mirror.
+- **Stick drift filter and steadying** (optional, per stick): learns where a drifting stick rests and takes that out, and smooths a trembling push.
+- **Click to pick:** next to *Record key*, **⌨ Keyboard / mouse…** shows a whole keyboard (and the mouse buttons) to click, and **+ Record another key** / **+ Add from keyboard / mouse…** add more keys pressed together (e.g. Left click + X); next to every controller button, **🎮 Pick…** shows the controllers to click. Easy with a VR pointer on the screen mirror.
 - **Xbox 360 buttons (optional):** *Press an Xbox 360 button* emulates a 360 pad button for games that read one. Only this needs the free [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases/latest); everything else works without it.
 - **Key behaviour:** a key on a controller button acts like the real key (held while you hold the button), or **Toggle** (press once to hold it down, again to let go). On wheels and panels a key is one quick press.
 - **Size** on the toolbar (or Ctrl + / Ctrl -) makes the whole editor bigger or smaller. It stays sharp at any Windows scaling.

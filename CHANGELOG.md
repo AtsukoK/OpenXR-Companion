@@ -1,11 +1,16 @@
 # Changelog
 
-## Unreleased
+## v0.3.4 (2026-12-02)
 
 ### New
 - **Stick drift filter** (per stick, off by default): learns where the stick rests while you don't touch it (the thumb sensor on Touch, Index and Steam Frame controllers; a still stick on others) and takes that out, with a dead zone just big enough for that stick. Every edge is still a full push. For the game and for your bindings, wheels and scrolling. Thumb off the stick = no push at all.
 - **Steady the stick** (per stick, off by default): smooths small trembling while you push; quick moves stay quick.
   - Both are in the stick options of the editor and the in-headset menu (Sticks > Drift and jitter), which shows the drift, the measured dead zone and what the game gets, live.
+- **Steady aim master switch**: the Steady aim action has a new way to work, *Press: allow / block steady aim*. While blocked, no steady aim button turns it on; it starts allowed each time the game starts.
+
+### Improved
+- **Key combos are easier to build**: under the Key field, **+ Record another key** and **+ Add from keyboard / mouse…** add a key to the same box (for example Left click + X, pressed together, as many as you like). A line lists the keys pressed together, each with a ✕ to remove it. The **⌨ Keyboard / mouse…** picture replaces the separate Mouse menu (it has all the mouse buttons).
+- **Recording the headset mirror window**: screen recorders like ShadowPlay sometimes caught the window half-drawn (the top striped, the picture repeated). The window is now drawn in a way Windows always puts together itself.
 
 ## v0.3.3 (2026-11-30)
 
