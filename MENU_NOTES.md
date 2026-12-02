@@ -1,3 +1,24 @@
+# 2026-12-02: v0.3.4 RELEASED as Latest on main (d9399af, tag v0.3.4)
+Contents: stick drift filter + steady the stick (both off by default), steady aim master switch, Key field add/remove keys
+(no Mouse menu), mirror window blit model. Layer DLLs = the ones in Testing; layer tests 0 failures; update from a v0.3.3
+copy with --updatetest: 12/12 files, restart reports 0.3.4. Zip built by hand with forward slashes (Compress-Archive in
+Windows PowerShell writes backslashes). Local main lives in worktree G:/Claude/VR Radial Overlay (old commit), so push with
+`git push origin HEAD:main`. None of it was tested in a headset before release (user's call). Fixes go out as v0.3.5.
+
+# 2026-12-02: "+ Add another key" under the Key field (branch stick-drift-filter, local commit, not pushed)
+A user asked for "hold LMB and X" from a wheel item and missed an "add binding" button. editor/Controls/KeyField.cs: a second line with
+"+ Record another key" and "+ Add from keyboard / mouse…" that add to the same box; Mouse ▾ removed (the picture has the mouse buttons), picture button is "Keyboard / mouse…" ("LMB" -> "LMB+X", no doubles), and
+"Pressed together: Left click + X" beside it. Each key in "Pressed together" has a ✕ to remove it. Editor INSTALLED in Testing (old one in _previous_version), untested; test list "TESTING NOTES 2026-12-02 key combos.md". Goes out with v0.3.4.
+
+# 2026-12-02: steady aim master switch (branch stick-drift-filter, local commit, not pushed)
+steady_aim mode "enable": Engine::steadyAimAllowed (session only, starts true), SteadyAimOn() = allowed && switch. In-game pickers (wheel/wrist,
+binding tap) + editor (Choices.SteadyModes). Layer in Testing; editor staged in Testing/_new_build. Test list there. Untested in headset.
+
+# 2026-12-02: mirror window blit model (branch stick-drift-filter, local commit, not pushed)
+ShadowPlay recordings glitched (top part striped, repeated 3x) while the mirror window looked fine. The window swapchain is now the blit model
+(DISCARD, 1 buffer, B8G8R8A8_UNORM_SRGB), with flip as the fallback (mirror.cpp PrepareWindow; log line "mirror: window swapchain ... model").
+Installed in Testing (x64 + x86), untested; test list "TESTING NOTES 2026-12-02 mirror recording.md". Goes out with v0.3.4 when the user says so.
+
 # RESUME HERE (2026-11-30, later): branch stick-drift-filter (on main v0.3.3; local, not pushed), untested in headset
 Stick drift filter + smoothing: layer/src/stick_filter.* (one per hand, once per frame in Engine::UpdateStickFilters, always
 measuring; StickShape decides whether it is used). Engine::GameStick = what the game gets; fr.h[].sx/sy are the clean values when
