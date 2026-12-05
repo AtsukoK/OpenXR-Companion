@@ -596,10 +596,18 @@ void DrawKeyboard(std::vector<uint32_t>& out, int W, int Hp, const KeyboardView&
         p.AddArc(x, y + h - r, r, r, 90, 90);
         p.CloseFigure();
     };
+    // On the settings menu (picking a binding) the menu shows through a see-through keyboard and the two blur together:
+    // there the keyboard gets a solid backing, solid keys and an accent outline so it reads as its own panel.
+    const bool solid = kb.inMenu;
+    auto opaque = [](uint32_t c) { return c | 0xFF000000u; };
     GraphicsPath bgp;
     roundRect(bgp, 0, 0, (float)W - 1, (float)Hp - 1, sy * 0.5f);
-    SolidBrush bg{ Color(st.bg) };
+    SolidBrush bg{ Color(solid ? 0xFF0A0D11u : st.bg) };
     g.FillPath(&bg, &bgp);
+    if (solid) {
+        Pen frame(Color(st.accent), std::max(3.f, W * 0.004f));
+        g.DrawPath(&frame, &bgp);
+    }
 
     auto font = MakeFont(st, sy * 0.36f * st.fontScale, FontStyleBold);
     auto smallFont = MakeFont(st, sy * 0.26f * st.fontScale, FontStyleBold);
@@ -617,7 +625,7 @@ void DrawKeyboard(std::vector<uint32_t>& out, int W, int Hp, const KeyboardView&
         bool hov = kb.hover[0] == i || kb.hover[1] == i;
         bool latched = (k.kind == KB_SHIFT && kb.shift) || (k.kind == KB_CAPS && kb.caps) || (k.kind == KB_CTRL && kb.ctrl) ||
                        (k.kind == KB_ALT && kb.alt) || (k.kind == KB_MOVE && kb.moving);
-        uint32_t col = st.segment;
+        uint32_t col = solid ? opaque(st.segment) : st.segment;
         if (latched) col = st.accent & 0xA0FFFFFF;
         if (hov) col = st.hover;
         if (kb.pressed == i) col = 0xFFFFFFFF;
@@ -1528,7 +1536,7 @@ void DrawMenu(std::vector<uint32_t>& out, int W, int H, const MenuView& v, const
     RectF sr(W * 0.04f, footerY, W * 0.7f, H - footerY);
     g.DrawString(Utf8ToW(status).c_str(), -1, detailFont.get(), sr, &left, v.status.empty() ? (Brush*)&headingB : (Brush*)&accentB);
     if (v.covered) { // the keyboard lies on the pane: dim what is behind it
-        SolidBrush dim(Color(150, 8, 10, 14));
+        SolidBrush dim(Color(225, 8, 10, 14)); // almost solid: the menu text must not read through the keys
         g.FillRectangle(&dim, 0.f, 0.f, (REAL)W, (REAL)H);
     }
     Grab(bmp, out, W, H);

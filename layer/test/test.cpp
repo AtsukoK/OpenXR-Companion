@@ -700,7 +700,26 @@ int main(int argc, char** argv) {
             int fk = 0;
             for (auto& k : keys)
                 if (k.combo.size() >= 2 && k.combo[0] == 'F' && isdigit((unsigned char)k.combo[1])) fk++;
-            CHECK(fk == 12 && keys[0].combo == "F1" && keys[11].combo == "F12", "keyboard has an F1-F12 row on top");
+            CHECK(fk == 12 && keys[0].combo == "Esc" && keys[1].combo == "F1" && keys[12].combo == "F12" && keys[1].y == 0 && keys[12].y == 0,
+                  "keyboard has Esc and an F1-F12 row on top");
+            bool grave = false, end = false, ins = false;
+            for (auto& k : keys) {
+                grave |= k.combo == "grave";
+                end |= k.combo == "End";
+                ins |= k.combo == "Insert";
+            }
+            CHECK(grave && end && ins, "typing keyboard has ` End and Insert");
+            float bw, bh;
+            const auto& bkeys = KbLayout(bw, bh, true);
+            bool num = false, f24 = false, scroll = false;
+            float widest = 0;
+            for (auto& k : bkeys) {
+                num |= k.combo == "num5";
+                f24 |= k.combo == "F24";
+                scroll |= k.combo == "ScrollLock";
+                widest = std::max(widest, k.x + k.w);
+            }
+            CHECK(num && f24 && scroll && widest <= bw + 0.01f, "binding keyboard has the numpad, F24 and Scroll Lock, inside its width");
         }
         int shiftKey = -1, qKey = -1, closeKey = -1;
         for (int i = 0; i < (int)keys.size(); i++) {

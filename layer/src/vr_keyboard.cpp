@@ -8,7 +8,7 @@ static void BuildLayout(std::vector<KbKey>& keys, bool forBinding);
 const std::vector<KbKey>& KbLayout(float& W, float& Hh, bool forBinding) {
     static std::vector<KbKey> typing, binding;
     W = 15.f;
-    Hh = forBinding ? 8.f : 6.f;
+    Hh = forBinding ? 11.f : 7.f;
     auto& keys = forBinding ? binding : typing;
     if (keys.empty()) BuildLayout(keys, forBinding);
     return keys;
@@ -26,16 +26,17 @@ static void BuildLayout(std::vector<KbKey>& keys, bool forBinding) {
         x = 0;
         y += 1;
     };
-    for (int i = 1; i <= 12; i++)
-        add("F" + std::to_string(i), "", "F" + std::to_string(i), 1.25f); // function keys
-    row();
     add("Esc", "", "Esc", 1);
+    for (int i = 1; i <= 12; i++)
+        add("F" + std::to_string(i), "", "F" + std::to_string(i), 14.f / 12.f); // function keys
+    row();
+    add("`", "~", "grave", 1);
     const std::string digits = "1234567890", shifted = "!@#$%^&*()";
     for (int i = 0; i < 10; i++)
         add(std::string(1, digits[i]), std::string(1, shifted[i]), std::string(1, digits[i]), 1);
     add("-", "_", "minus", 1);
     add("=", "+", "equals", 1);
-    add("← Bksp", "", "Backspace", 2, KB_KEY, false, true);
+    add("\u2190 Bksp", "", "Backspace", 2, KB_KEY, false, true);
     row();
     add("Tab", "", "Tab", 1.5f);
     for (const char* c : { "q", "w", "e", "r", "t", "y", "u", "i", "o", "p" })
@@ -63,14 +64,25 @@ static void BuildLayout(std::vector<KbKey>& keys, bool forBinding) {
     add("Alt", "", "", 1.5f, KB_ALT);
     add("Space", "", "Space", 3.5f, KB_KEY, false, true);
     add("Del", "", "Delete", 1, KB_KEY, false, true);
-    add("←", "", "Left", 1, KB_KEY, false, true);
-    add("↑", "", "Up", 1, KB_KEY, false, true);
-    add("↓", "", "Down", 1, KB_KEY, false, true);
-    add("→", "", "Right", 1, KB_KEY, false, true);
+    add("\u2190", "", "Left", 1, KB_KEY, false, true);
+    add("\u2191", "", "Up", 1, KB_KEY, false, true);
+    add("\u2193", "", "Down", 1, KB_KEY, false, true);
+    add("\u2192", "", "Right", 1, KB_KEY, false, true);
     add("Move", "", "", 1.5f, KB_MOVE);
     add("Close", "", "", 2, KB_CLOSE);
+    row(); // the keys beside the letters on a full keyboard
+    add("Home", "", "Home", 1.5f);
+    add("End", "", "End", 1.5f);
+    add("Page \u2191", "", "PageUp", 1.5f);
+    add("Page \u2193", "", "PageDown", 1.5f);
+    add("Insert", "", "Insert", 1.5f);
+    add("Print", "", "PrintScreen", 1.5f);
+    add("Pause", "", "Pause", 1.5f);
+    add("Scroll Lock", "", "ScrollLock", 1.5f);
+    add("Win", "", "LWin", 1.5f);
+    add("Menu key", "", "Apps", 1.5f);
     if (!forBinding) return;
-    // Picking what a binding does: the mouse, more keys, and a button the game should see instead.
+    // Picking what a binding does: the mouse, the numpad, rarer keys, and a button the game should see instead.
     row();
     add("Left click", "", "lmb", 1.75f);
     add("Right click", "", "rmb", 1.75f);
@@ -80,16 +92,23 @@ static void BuildLayout(std::vector<KbKey>& keys, bool forBinding) {
     add("Wheel \u2191", "", "wheelup", 1.5f);
     add("Wheel \u2193", "", "wheeldown", 1.5f);
     add("Controller button", "", "", 4, KB_CONTROLLER);
+    row(); // numpad
+    for (int i = 0; i <= 9; i++)
+        add("Num " + std::to_string(i), "", "num" + std::to_string(i), 1.1f);
+    add("Num .", "", "numdec", 1.5f);
+    add("Num Lock", "", "numlock", 2.5f);
     row();
-    add("Home", "", "Home", 1.5f);
-    add("End", "", "End", 1.5f);
-    add("Page \u2191", "", "PageUp", 1.5f);
-    add("Page \u2193", "", "PageDown", 1.5f);
-    add("Insert", "", "Insert", 1.5f);
-    add("Print", "", "PrintScreen", 1.5f);
-    add("Pause", "", "Pause", 1.5f);
-    add("Win", "", "LWin", 1.5f);
-    add("Menu key", "", "Apps", 3);
+    add("Num +", "", "numadd", 1.5f);
+    add("Num \u2212", "", "numsub", 1.5f);
+    add("Num \u00D7", "", "nummul", 1.5f);
+    add("Num \u00F7", "", "numdiv", 1.5f);
+    add("Num Enter", "", "numenter", 3);
+    add("Right Shift", "", "rshift", 2);
+    add("Right Ctrl", "", "rctrl", 2);
+    add("Right Alt", "", "ralt", 2);
+    row(); // keys most keyboards lack: free for binding
+    for (int i = 13; i <= 24; i++)
+        add("F" + std::to_string(i), "", "F" + std::to_string(i), 1.25f);
 }
 
 void VrKeyboard::Open(int bi) {
