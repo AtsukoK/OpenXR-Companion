@@ -1,3 +1,14 @@
+# 2026-12-05: v0.3.5 RELEASED as Latest on main (tag v0.3.5) at the user's request, untested in headset
+Contents: in-game keyboard keys + solid look on the menu (below). Layer tests 0 failures; zip 12 files, built with forward slashes.
+
+# 2026-12-05: in-game keyboard keys + solid look on the menu (branch keyboard-keys off v0.3.4, commit 739eff1)
+User missed a key (End) on the in-game keyboard; the binding keyboard on the settings menu was hard to read over the menu.
+- Typing layout (7 rows): Esc on the F-key row, ` / ~ added, new row Home End PgUp PgDn Insert Print Pause ScrollLock Win Menu.
+- Binding layout (11 rows): same + mouse row + numpad (Num 0-9, Num ., Num Lock, + - x /, Num Enter), right Shift/Ctrl/Alt, F13-F24.
+- On the menu (kb.inMenu): solid dark backing, opaque keys, accent outline (panel.cpp DrawKeyboard); menu dim 150 -> 225 alpha.
+- Tests: 0 failures (keyboard test updated + new key checks). Pictures: layer/keyboard.png, keyboard_binding.png.
+- INSTALLED in G:/Claude/OpenXR Companion Testing (x64 + x86); backup _backup_2026-12-05_before_keyboard_keys. Untested in headset.
+
 # 2026-12-02: v0.3.4 RELEASED as Latest on main (d9399af, tag v0.3.4)
 Contents: stick drift filter + steady the stick (both off by default), steady aim master switch, Key field add/remove keys
 (no Mouse menu), mirror window blit model. Layer DLLs = the ones in Testing; layer tests 0 failures; update from a v0.3.3

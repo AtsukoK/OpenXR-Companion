@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.5 (2026-12-05)
+
+### Improved
+- **In-headset keyboard has the missing keys:** Esc sits on the F-key row, ` / ~ is added, and a new row has Home, End, Page Up / Down, Insert, Print Screen, Pause, Scroll Lock, Win and Menu.
+- **Picking a key from the keyboard in the in-headset menu** also offers the numpad (Num 0-9, Num ., + - x /, Num Enter, Num Lock), right Shift / Ctrl / Alt and F13-F24.
+- **Easier to read on the menu:** the keyboard there has a solid backing, solid keys and an outline, and the menu behind it is dimmed more.
+
 ## v0.3.4 (2026-12-02)
 
 ### New
