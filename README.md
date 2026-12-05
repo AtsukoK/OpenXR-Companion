@@ -6,7 +6,7 @@ Hand tools for any OpenXR game: **radial wheels**, **wrist panels** with buttons
 
 It's an OpenXR API layer, so it works under Virtual Desktop (VDXR), SteamVR OpenXR, Meta Link, Pimax and other runtimes, without patching the game or the runtime. A desktop editor sets everything up, and most of it can also be changed inside the headset.
 
-**[Download the latest release](https://github.com/AtsukoK/OpenXR-Companion/releases/latest)** · **[My other work and support on Patreon](https://www.patreon.com/cw/AtsukoK)** · **[Buy me a coffee on Ko-fi](https://ko-fi.com/atsukok)** · **[Help and chat on Discord](https://discord.gg/gCQF4m89)**
+**[Download the latest release](https://github.com/AtsukoK/OpenXR-Companion/releases/latest)** · **[My other work and support on Patreon](https://www.patreon.com/cw/AtsukoK)** · **[Buy me a coffee on Ko-fi](https://ko-fi.com/atsukok)** · **[Help and chat on Discord](https://discord.gg/sPKzxj6j3R)**
 
 > **New in v0.3.0:** a completely new editor, with a guided setup of your menu positions at the start of your first game, a Getting started guide with animations, tutorials, and a lot more. Coming from v0.2.13? See [Updating](#updating-from-an-older-version). The old README is kept [here](docs/README-v0.2.13-winforms.md). The **experimental branch** and its 0.2.14 - 0.2.16 prereleases are **outdated**: everything from them is in this version, so use this one.
 
@@ -265,7 +265,7 @@ Needs Visual Studio Build Tools (C++ with CMake) and the .NET 10 SDK.
 
 ## Support
 
-If OpenXR Companion is useful to you, you can support its development and find my other VR mods on **[Patreon](https://www.patreon.com/cw/AtsukoK)**, or buy me a coffee on **[Ko-fi](https://ko-fi.com/atsukok)**. For help, questions and ideas, join the **[Discord](https://discord.gg/gCQF4m89)**. Bug reports are also welcome as [GitHub issues](https://github.com/AtsukoK/OpenXR-Companion/issues).
+If OpenXR Companion is useful to you, you can support its development and find my other VR mods on **[Patreon](https://www.patreon.com/cw/AtsukoK)**, or buy me a coffee on **[Ko-fi](https://ko-fi.com/atsukok)**. For help, questions and ideas, join the **[Discord](https://discord.gg/sPKzxj6j3R)**. Bug reports are also welcome as [GitHub issues](https://github.com/AtsukoK/OpenXR-Companion/issues).
 
 ## Licence
 
