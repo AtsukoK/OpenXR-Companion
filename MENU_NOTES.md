@@ -1,3 +1,16 @@
+# RESUME HERE (2026-12-12): headset mirror sharpness (branch mirror-sharpness, commit 3f80bbe, local, not pushed)
+User's ShadowPlay clip of the mirror looked soft. Built + INSTALLED in G:/Claude/OpenXR Companion Testing (x64 + x86 + editor),
+backup _backup_2026-12-12_before_mirror_sharpness; test list "TESTING NOTES 2026-12-12 mirror sharpness.md" there. Untested in headset.
+- RESIZE BUG FOUND: our ID3DDeviceContextState kept the window's RTV bound, so ResizeBuffers failed and the window only
+  stretched its 1280x720 start size. Fix: OMSetRenderTargets(0) before swapping the game's state back (Frame + FlatFrame);
+  failed resizes are now logged.
+- Shrink > 1.5x: SharpShrink (4x4 Lanczos-2 grid over 2 window px, lod for the mip copy); <= 1.5x and stretch: Bicubic.
+- "sharpness" 0..1 (headset_mirror.json, editor Settings > Headset mirror, default 0): picture into a window-sized
+  texture, CAS-style 5-tap sharpen into the window, quads after (unsharpened).
+- Bench (VRO_MIRROR_BENCH=1, RTX 5080, 4480x3360 eye): 0.14-0.19 ms per mirrored frame at 1264x681 and 1904x1041,
+  sharpening inside the noise (GPU timestamps track the CPU loop, so real GPU work is smaller).
+- Next: user tests; release as v0.3.6 only when they say so.
+
 # 2026-12-05: v0.3.5 RELEASED as Latest on main (tag v0.3.5) at the user's request, untested in headset
 Contents: in-game keyboard keys + solid look on the menu (below). Layer tests 0 failures; zip 12 files, built with forward slashes.
 
