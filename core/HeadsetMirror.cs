@@ -37,4 +37,5 @@ public static class HeadsetMirrorFile
     public static double SideMargin { get => Get("side_margin", 0.12); set => Set("side_margin", Math.Round(value, 2)); }
     public static bool BothEyes { get => Get("both_eyes", false); set => Set("both_eyes", value); }
     public static string Quality { get => Get("quality", "light"); set => Set("quality", value); }
+    public static double Sharpness { get => Get("sharpness", 0.0); set => Set("sharpness", Math.Round(value, 2)); }
 }

@@ -38,6 +38,7 @@ public:
     bool steadyRoom = false;  // steadying crops in by itself to always have room to lag
     float sideMargin = 0.12f; // keep this much (share of the picture's width) from its side edges
     bool bothEyes = false; // fill the nose side from the other eye, so the view centres on where this eye looks
+    float sharpness = 0.f; // edge sharpening of the game's picture (0 = off .. 1 = strongest); our panels stay as they are
     bool lastDirect = false; // the last frame was drawn the light way (tests)
     float zoom = 1.3f; // 1 = the whole eye picture, more = cropped in like a normal camera
     int fps = 60;      // most frames a second the window updates (0 = every headset frame)
@@ -79,7 +80,13 @@ private:
     bool flipModel = false; // the window swapchain fell back to the flip model (see PrepareWindow)
     Com<ID3D11RenderTargetView> rtv;
     Com<ID3D11VertexShader> vs;
-    Com<ID3D11PixelShader> ps;
+    Com<ID3D11PixelShader> ps, psSharpen;
+    // Sharpening: the game's picture is drawn into this window-sized texture first, then sharpened into the window
+    Com<ID3D11Texture2D> sharpTex;
+    Com<ID3D11RenderTargetView> sharpRtv;
+    Com<ID3D11ShaderResourceView> sharpSrv;
+    UINT sharpW = 0, sharpH = 0;
+    bool PrepareSharpen(UINT w, UINT h);
     Com<ID3D11Buffer> cb;
     Com<ID3D11SamplerState> samp;
     Com<ID3D11BlendState> blendOpaque, blendPremul;

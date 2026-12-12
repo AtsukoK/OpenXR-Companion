@@ -2731,6 +2731,64 @@ int main(int argc, char** argv) {
                 CHECK(!m.lastDirect && differ * 100 < (int)lightPic.size(),
                       ("mirror: full (copy) gives the same picture as light (" + std::to_string(differ) + " pixels differ)").c_str());
                 m.light = true;
+                // Sharpening: a flat picture and our panel stay as they are
+                m.sharpness = 0.6f;
+                m.grab = true;
+                m.Frame(dev, ctx, L, 4, locate);
+                differ = 0;
+                for (size_t k = 0; k < lightPic.size() && k < m.grabbed.size(); k++)
+                    if ((lightPic[k] & 0xFFFFFF) != (m.grabbed[k] & 0xFFFFFF)) differ++;
+                CHECK(m.grabW == W && differ * 100 < (int)lightPic.size(),
+                      ("mirror: sharpening leaves a flat picture and the panel as they were (" + std::to_string(differ) + " pixels differ)").c_str());
+                // ...and makes an edge in the game's picture crisper: dark grey | light grey, a quarter of the way across
+                std::vector<uint32_t> edgePx(800 * 800);
+                for (int y = 0; y < 800; y++)
+                    for (int x = 0; x < 800; x++) edgePx[(size_t)y * 800 + x] = x < 200 ? 0xFF505050 : 0xFFB0B0B0;
+                D3D11_BOX all{ 0, 0, 0, 800, 800, 1 };
+                ctx->UpdateSubresource(eyeTex, 0, &all, edgePx.data(), 800 * 4, 0);
+                auto edgeRange = [&](float sharp) {
+                    m.sharpness = sharp;
+                    m.grab = true;
+                    m.Frame(dev, ctx, L, 5, locate);
+                    int y = m.grabH / 5, x0 = m.grabW / 4 - 24, mn = 255, mx = 0;
+                    for (int x = x0; x < x0 + 48; x++) {
+                        int g = (m.grabbed[(size_t)y * m.grabW + x] >> 8) & 0xFF;
+                        mn = std::min(mn, g);
+                        mx = std::max(mx, g);
+                    }
+                    return std::make_pair(mn, mx);
+                };
+                auto soft = edgeRange(0.f), crisp = edgeRange(1.f);
+                CHECK(crisp.second - crisp.first > soft.second - soft.first + 4,
+                      ("mirror: sharpening makes an edge crisper (dark-light " + std::to_string(soft.first) + "-" + std::to_string(soft.second) +
+                       " -> " + std::to_string(crisp.first) + "-" + std::to_string(crisp.second) + ")").c_str());
+                // Shrinking (window smaller than the picture): the edge stays crisp: from dark to light within 3 window pixels
+                MoveWindow(m.Window(), 0, 0, 400, 300, TRUE);
+                for (int i = 0; i < 100 && m.grabW != 0 && m.grabW > 400; i++) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                    m.grab = true;
+                    m.Frame(dev, ctx, L, 6, locate);
+                }
+                m.sharpness = 0.f;
+                m.grab = true;
+                m.Frame(dev, ctx, L, 7, locate);
+                {
+                    int y = m.grabH / 5, steps = 0, x0 = m.grabW / 4 - 12;
+                    for (int x = x0; x < x0 + 24; x++) {
+                        int g = (m.grabbed[(size_t)y * m.grabW + x] >> 8) & 0xFF;
+                        if (g > 0x60 && g < 0xA0) steps++; // between the two greys, with a little room for rounding
+                    }
+                    CHECK(m.grabW < 800 && steps <= 3, ("mirror: shrunk " + std::to_string(m.grabW) + " px wide, the edge takes " +
+                                                        std::to_string(steps) + " in-between pixels (at most 3)").c_str());
+                }
+                MoveWindow(m.Window(), 0, 0, W, Hh, TRUE);
+                for (int i = 0; i < 100 && m.grabW != W; i++) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                    m.grab = true;
+                    m.Frame(dev, ctx, L, 8, locate);
+                }
+                std::vector<uint32_t> blue(800 * 800, 0xFFFF0000);
+                ctx->UpdateSubresource(eyeTex, 0, &all, blue.data(), 800 * 4, 0);
             }
             // Steadying: a 1 degree head shake moves the panel in the window much less than without it.
             auto edgeShift = [&](float smooth) {
@@ -2849,10 +2907,15 @@ int main(int argc, char** argv) {
                 dev->CreateQuery(&qd, &t0);
                 dev->CreateQuery(&qd, &t1);
                 m.zoom = 1.4f; // the usual setting
-                for (int mode = 0; mode < 4; mode++) {
+                for (int mode = 0; mode < 12; mode++) {
+                    if (mode == 8) { // the same at a 1920x1080 window, the usual recording size
+                        MoveWindow(m.Window(), 0, 0, 1920, 1080, TRUE);
+                        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+                    }
                     float sm = mode & 1 ? 0.5f : 0.f;
                     m.smoothing = sm;
-                    m.light = mode < 2;
+                    m.light = mode >= 8 || (mode & 2) == 0; // 1920x1080: light only
+                    m.sharpness = (mode >= 4 && mode < 8) || mode >= 10 ? 0.5f : 0.f;
                     XrTime tt = 9000000000LL;
                     for (int i = 0; i < 10; i++) m.Frame(dev, ctx, L, tt += 11000000, locate); // warm up
                     const int n = 100;
@@ -2868,8 +2931,10 @@ int main(int argc, char** argv) {
                     while (ctx->GetData(dj, &d, sizeof(d), 0) != S_OK) {}
                     while (ctx->GetData(t0, &a, sizeof(a), 0) != S_OK) {}
                     while (ctx->GetData(t1, &b, sizeof(b), 0) != S_OK) {}
-                    printf("info: mirror cost per mirrored frame, 4480x3360 eye, %s, steadying %.1f: GPU %.3f ms, CPU %.3f ms (%s)\n",
-                           m.light ? "light" : "full", sm, d.Disjoint ? -1.0 : (double)(b - a) * 1000.0 / d.Frequency / n, cpu,
+                    m.grab = true;
+                    m.Frame(dev, ctx, L, tt += 11000000, locate);
+                    printf("info: mirror cost per mirrored frame, 4480x3360 eye, window %dx%d, %s, steadying %.1f, sharpness %.1f: GPU %.3f ms, CPU %.3f ms (%s)\n",
+                           m.grabW, m.grabH, m.light ? "light" : "full", sm, m.sharpness, d.Disjoint ? -1.0 : (double)(b - a) * 1000.0 / d.Frequency / n, cpu,
                            m.lastDirect ? "drawn direct" : "copied");
                 }
                 dj->Release(); t0->Release(); t1->Release();

@@ -88,6 +88,8 @@ public partial class SettingsPageView
         f.AddRow("Frame rate cap (fps)", fps, "0 = every headset frame. 60 is smooth for recording and costs little. 30 halves the cost.");
         var quality = new ChoiceCombo(new Choice[] { new("light", "Light (cheaper, default)"), new("full", "Full (copy with mipmaps)") }, 240) { Code = HeadsetMirrorFile.Quality };
         quality.SelectionChanged += (s, e) => { if (quality.Code != null && quality.Code != HeadsetMirrorFile.Quality) HeadsetMirrorFile.Quality = quality.Code; };
+        var sharp = MNum(0, 1, 0.05m, 2, () => HeadsetMirrorFile.Sharpness, v => HeadsetMirrorFile.Sharpness = v);
+        f.AddRow("Sharpness", sharp, "Sharpens edges in the game's picture, for recordings that look soft. 0 = off (the default), 0.3 to 0.5 is a good start, 1 = the most; too much gives bright rims around edges. The wheel and panels are not sharpened. Costs well under a tenth of a millisecond.");
         f.AddRow("Picture", quality, "Light draws straight from the game's picture: much cheaper, looks the same at normal window sizes. Full copies the picture and makes mipmaps first: smoother only when the window is much smaller than the headset picture (light switches to it by itself then).");
 
         // zoom, smoothing (0 = off), centre, edge margin, own room, both eyes

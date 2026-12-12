@@ -644,6 +644,7 @@ static void UpdateHeadsetMirror() {
         gMirror.centerOnGaze = gMirrorSet.centerOnGaze;
         gMirror.steadyRoom = gMirrorSet.steadyRoom;
         gMirror.sideMargin = gMirrorSet.sideMargin;
+        gMirror.sharpness = gMirrorSet.sharpness;
         bool want = gMirrorSet.on && gSession.gfx.api == 11;
         if (gMirrorSet.on && gSession.gfx.api == 12 && !gMirror.On()) {
             static bool told = false;

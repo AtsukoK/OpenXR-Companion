@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Headset mirror stays sharp after making its window bigger or full screen:** the window used to keep drawing at its starting size (1280x720) and only stretched that picture.
+
+### Improved
+- **Sharper headset mirror when the window is smaller than the headset picture:** a crisper shrink filter (also in Light mode, which before used a plain average).
+- **New Sharpness setting** (Settings > Headset mirror, 0 = off): sharpens edges in the game's picture for recordings; the wheel and panels are not sharpened.
+
 ## v0.3.5 (2026-12-05)
 
 ### Improved

@@ -1305,6 +1305,8 @@ bool LoadMirrorSettings(MirrorSettings& m) {
         Get(j, "steady_room", m.steadyRoom);
         Get(j, "side_margin", m.sideMargin);
         m.sideMargin = std::clamp(m.sideMargin, 0.f, 0.3f);
+        Get(j, "sharpness", m.sharpness);
+        m.sharpness = std::clamp(m.sharpness, 0.f, 1.f);
         return true;
     } catch (...) {
         return false;
@@ -1331,6 +1333,7 @@ bool SaveMirrorSettings(const MirrorSettings& m) {
     j["center"] = m.centerOnGaze ? "gaze" : "middle";
     j["steady_room"] = m.steadyRoom;
     j["side_margin"] = std::round((double)m.sideMargin * 100.0) / 100.0;
+    j["sharpness"] = std::round((double)m.sharpness * 100.0) / 100.0;
     return WriteFileAtomic(MirrorSettingsPath(), j.dump(2));
 }
 

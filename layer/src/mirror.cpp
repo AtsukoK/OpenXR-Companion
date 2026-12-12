@@ -3,6 +3,7 @@
 #include "mirror.h"
 #include <d3dcompiler.h>
 #include <algorithm>
+#include <cmath>
 
 using Microsoft::WRL::ComPtr;
 
@@ -220,19 +221,39 @@ float4 Bicubic(float2 uv) {
     c += T.SampleLevel(S, float2(t0.x, t3.y), 0) * w0.x * w3.y;   c += T.SampleLevel(S, float2(t12.x, t3.y), 0) * w12.x * w3.y;  c += T.SampleLevel(S, float2(t3.x, t3.y), 0) * w3.x * w3.y;
     return saturate(c);
 }
-// Shrinking with no mipmaps: four taps across one window pixel's footprint (fine up to a 3x shrink)
-float4 Footprint(float2 uv) {
-    float2 dx = ddx(uv) * 0.25, dy = ddy(uv) * 0.25;
-    return 0.25 * (T.SampleLevel(S, uv + dx + dy, 0) + T.SampleLevel(S, uv + dx - dy, 0) + T.SampleLevel(S, uv - dx + dy, 0) +
-                   T.SampleLevel(S, uv - dx - dy, 0));
+// Shrinking: a 4x4 grid of taps across two window pixels, weighted by a Lanczos-2 filter (slightly negative outer taps).
+// Keeps edges crisper than a plain average of the footprint. lod: the mip level the taps read (0 = the full picture).
+static const float kO[4] = { -1.125, -0.375, 0.375, 1.125 };
+static const float kW[4] = { -0.0442, 0.5442, 0.5442, -0.0442 };
+float4 SharpShrink(float2 uv, float lod) {
+    float2 dx = ddx(uv), dy = ddy(uv);
+    float4 c = 0;
+    [unroll] for (int j = 0; j < 4; j++)
+        [unroll] for (int k = 0; k < 4; k++)
+            c += T.SampleLevel(S, uv + dx * kO[k] + dy * kO[j], lod) * (kW[k] * kW[j]);
+    return saturate(c);
 }
 float4 ps(V i) : SV_Target {
-    float4 c = Mode.y > 0.5 ? Bicubic(i.uv) : Mode.z > 0.5 ? Footprint(i.uv) : T.Sample(S, i.uv); // else the mipmaps (trilinear)
+    float4 c = Mode.y > 0.5 ? Bicubic(i.uv) : Mode.z > 0.5 ? SharpShrink(i.uv, Mode.w) : T.Sample(S, i.uv); // else the mipmaps (trilinear)
     float4 o = Mode.x < 0.5 ? float4(c.rgb, 1)            // opaque
              : Mode.x > 1.5 ? float4(c.rgb * c.a, c.a)  // straight alpha -> premultiplied
              : c;                                        // premultiplied
     if (Fade.z > 0.5) o *= saturate((i.uv.x - Fade.x) / (Fade.y - Fade.x)); // soft edge (both eyes: the nose side)
     return o;
+}
+// Edge sharpening of the finished picture (after AMD's contrast-adaptive sharpening): each pixel is pushed away from its
+// four neighbours, less where it is already near black or white, so edges get crisper without clipping or big halos.
+// Works on about-gamma values (square root of linear), like the original. Fade.w = strength 0..1.
+float3 G(int2 p, int2 hi) { return sqrt(saturate(T.Load(int3(clamp(p, int2(0, 0), hi), 0)).rgb)); }
+float4 sharpen(V i) : SV_Target {
+    float w, h; T.GetDimensions(w, h);
+    int2 hi = int2(w, h) - 1, p = int2(i.pos.xy);
+    float3 b = G(p + int2(0, -1), hi), d = G(p + int2(-1, 0), hi), e = G(p, hi), f = G(p + int2(1, 0), hi), g = G(p + int2(0, 1), hi);
+    float3 mn = min(min(min(b, d), min(f, g)), e), mx = max(max(max(b, d), max(f, g)), e);
+    float3 amp = sqrt(saturate(min(mn, 1.0 - mx) / max(mx, 1e-4)));
+    float3 k = amp * (-1.0 / lerp(8.0, 5.0, saturate(Fade.w)));
+    float3 c = saturate((e + (b + d + f + g) * k) / (1.0 + 4.0 * k));
+    return float4(c * c, 1);
 }
 )";
 
@@ -240,14 +261,16 @@ bool HeadsetMirror::InitGpu(ID3D11Device* d) {
     if (dev.Get() == d && vs) return true;
     ReleaseGpu();
     dev = d; // ComPtr takes its own reference
-    ComPtr<ID3DBlob> bv, bp, err;
+    ComPtr<ID3DBlob> bv, bp, bs, err;
     if (FAILED(D3DCompile(kShader, strlen(kShader), "mirror", nullptr, nullptr, "vs", "vs_4_0", 0, 0, &bv, &err)) ||
-        FAILED(D3DCompile(kShader, strlen(kShader), "mirror", nullptr, nullptr, "ps", "ps_4_0", 0, 0, &bp, &err))) {
+        FAILED(D3DCompile(kShader, strlen(kShader), "mirror", nullptr, nullptr, "ps", "ps_4_0", 0, 0, &bp, &err)) ||
+        FAILED(D3DCompile(kShader, strlen(kShader), "mirror", nullptr, nullptr, "sharpen", "ps_4_0", 0, 0, &bs, &err))) {
         Log("mirror: shader compile failed %s", err ? (const char*)err->GetBufferPointer() : "");
         return false;
     }
     dev->CreateVertexShader(bv->GetBufferPointer(), bv->GetBufferSize(), nullptr, &vs);
     dev->CreatePixelShader(bp->GetBufferPointer(), bp->GetBufferSize(), nullptr, &ps);
+    dev->CreatePixelShader(bs->GetBufferPointer(), bs->GetBufferSize(), nullptr, &psSharpen);
     D3D11_BUFFER_DESC bd{ 112, D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER };
     dev->CreateBuffer(&bd, nullptr, &cb);
     D3D11_SAMPLER_DESC sd{};
@@ -279,7 +302,7 @@ bool HeadsetMirror::InitGpu(ID3D11Device* d) {
         D3D_FEATURE_LEVEL fl = dev->GetFeatureLevel();
         d1->CreateDeviceContextState(0, &fl, 1, D3D11_SDK_VERSION, __uuidof(ID3D11Device1), nullptr, &state);
     }
-    if (!vs || !ps || !cb || !state) {
+    if (!vs || !ps || !psSharpen || !cb || !state) {
         Log("mirror: GPU setup failed");
         return false;
     }
@@ -288,6 +311,11 @@ bool HeadsetMirror::InitGpu(ID3D11Device* d) {
 
 void HeadsetMirror::ReleaseGpu() {
     srvs.clear();
+    sharpSrv.Reset();
+    sharpRtv.Reset();
+    sharpTex.Reset();
+    sharpW = sharpH = 0;
+    psSharpen.Reset();
     eyeSrv.Reset();
     eyeCopy.Reset();
     eyeDesc = {};
@@ -390,7 +418,8 @@ bool HeadsetMirror::PrepareWindow(HWND h, float& W, float& H) {
     }
     if (InterlockedExchange(&sized, 0)) {
         rtv.Reset();
-        chain->ResizeBuffers(0, clientW, clientH, DXGI_FORMAT_UNKNOWN, 0);
+        HRESULT hr = chain->ResizeBuffers(0, clientW, clientH, DXGI_FORMAT_UNKNOWN, 0);
+        if (FAILED(hr)) Log("mirror: window resize to %ldx%ld failed 0x%08lx", clientW, clientH, hr);
     }
     if (!rtv) {
         ComPtr<ID3D11Texture2D> bb;
@@ -406,6 +435,39 @@ bool HeadsetMirror::PrepareWindow(HWND h, float& W, float& H) {
     chain->GetDesc1(&cd);
     W = (float)cd.Width;
     H = (float)cd.Height;
+    return true;
+}
+
+// The window-sized texture the game's picture is drawn into before sharpening (made again when the window's size changes).
+bool HeadsetMirror::PrepareSharpen(UINT w, UINT h) {
+    if (sharpTex && sharpW == w && sharpH == h) return true;
+    sharpSrv.Reset();
+    sharpRtv.Reset();
+    sharpTex.Reset();
+    sharpW = sharpH = 0;
+    D3D11_TEXTURE2D_DESC td{};
+    td.Width = w;
+    td.Height = h;
+    td.MipLevels = 1;
+    td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_DEFAULT;
+    td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    if (FAILED(dev->CreateTexture2D(&td, nullptr, &sharpTex)) || FAILED(dev->CreateRenderTargetView(sharpTex.Get(), nullptr, &sharpRtv)) ||
+        FAILED(dev->CreateShaderResourceView(sharpTex.Get(), nullptr, &sharpSrv))) {
+        static bool told = false;
+        if (!told) {
+            told = true;
+            Log("mirror: sharpening texture %ux%u failed, drawing without sharpening", w, h);
+        }
+        sharpSrv.Reset();
+        sharpRtv.Reset();
+        sharpTex.Reset();
+        return false;
+    }
+    sharpW = w;
+    sharpH = h;
     return true;
 }
 
@@ -481,6 +543,7 @@ void HeadsetMirror::FlatFrame(ID3D11DeviceContext* ctx, const std::vector<const 
         ctx->Draw(4, 0);
         ID3D11ShaderResourceView* none = nullptr;
         ctx->PSSetShaderResources(0, 1, &none);
+        ctx->OMSetRenderTargets(0, nullptr, nullptr); // our saved state must not hold the window's buffer, or resizing fails
         c1->SwapDeviceContextState(prev.Get(), nullptr);
     }
     GrabIfAsked(ctx);
@@ -629,14 +692,17 @@ void HeadsetMirror::Frame(ID3D11Device* d, ID3D11DeviceContext* ctx, const std::
     float cl = lo <= hi ? std::clamp(centre - cw / 2, lo, hi) : (lo + hi) / 2;
     float ct = std::clamp(cv - ch / 2, std::min(m, (1.f - ch) / 2), std::max(1.f - m - ch, (1.f - ch) / 2));
 
-    // window pixels per eye pixel: above 1 the picture is stretched -> sharper bicubic stretch
-    bool magnify = W / (cw * ex) > 1.02f;
+    // Window pixels per eye pixel. Stretched, or shrunk by less than 1.5x: the sharp Catmull-Rom filter at the picture's
+    // own resolution (a two-pixel-wide shrink filter would soften a mild shrink). Shrunk more: the Lanczos shrink grid.
+    bool magnify = W / (cw * ex) > 1.f / 1.5f;
 
     // The eye picture: straight from the game's image (light), or a copied part with mipmaps for smooth shrinking.
     // Drawing from the game's image is safe here: it is drawn now, before the game gets the image back.
     float shrink = (cw * ex) / W;
     ID3D11ShaderResourceView* direct = light && esw.arraySize == 1 && shrink <= 3.f ? Srv(etex, esw.format) : nullptr;
     lastDirect = direct != nullptr;
+    // mip level the shrink grid reads in the copied picture: each tap may cover at most about two picture pixels
+    float shrinkLod = std::max(0.f, std::log2(std::max(shrink, 1.f)) - 1.f);
     ID3D11ShaderResourceView* eyeView = direct;
     // eye-picture UV (0..1 over the eye's part) -> the texture drawn from
     float uo = 0, vo = 0, uScale = 1, vScale = 1;
@@ -712,7 +778,11 @@ void HeadsetMirror::Frame(ID3D11Device* d, ID3D11DeviceContext* ctx, const std::
     D3D11_VIEWPORT vp{ 0, 0, W, H, 0, 1 };
     ctx->RSSetViewports(1, &vp);
     ctx->RSSetState(rast.Get());
-    ctx->OMSetRenderTargets(1, rtv.GetAddressOf(), nullptr);
+    // Sharpening on: the game's picture goes into a window-sized texture first and is sharpened into the window
+    // afterwards; our panels and lasers are drawn after that, unsharpened.
+    const bool sharpenNow = sharpness > 0.001f && PrepareSharpen((UINT)W, (UINT)H);
+    ID3D11RenderTargetView* picTarget = sharpenNow ? sharpRtv.Get() : rtv.Get();
+    ctx->OMSetRenderTargets(1, &picTarget, nullptr);
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
     ctx->IASetInputLayout(nullptr);
     ctx->VSSetShader(vs.Get(), nullptr, 0);
@@ -724,7 +794,8 @@ void HeadsetMirror::Frame(ID3D11Device* d, ID3D11DeviceContext* ctx, const std::
         c.Mode[0] = mode;
         bool isOther = otherSrv && srv == otherSrv, isEye = srv == eyeView || isOther;
         c.Mode[1] = isEye && magnify ? 1.f : 0.f;
-        c.Mode[2] = isEye && (direct || isOther) && !magnify ? 1.f : 0.f;
+        c.Mode[2] = isEye && !magnify && (direct || isOther || eyeMips) ? 1.f : 0.f;
+        c.Mode[3] = srv == eyeView && !direct && eyeMips ? shrinkLod : 0.f; // the game's own images have one level
         ctx->UpdateSubresource(cb.Get(), 0, nullptr, &c, 0, 0);
         ctx->OMSetBlendState(bs, nullptr, 0xffffffff);
         ctx->PSSetShaderResources(0, 1, &srv);
@@ -810,7 +881,7 @@ void HeadsetMirror::Frame(ID3D11Device* d, ID3D11DeviceContext* ctx, const std::
         draw(eyeView, 0, blendOpaque.Get());
     } else { // as a flat picture 1 m in front of the real eye, filling its field of view, seen from the steadied camera
         const float clear[4] = { 0, 0, 0, 1 };
-        ctx->ClearRenderTargetView(rtv.Get(), clear);
+        ctx->ClearRenderTargetView(picTarget, clear);
         if (combine) { // the other eye first, underneath, far away and seen from this eye's spot
             const XrFovf& of = ov->fov;
             float oL = std::tan(of.angleLeft), oR = std::tan(of.angleRight), oU = std::tan(of.angleUp), oD = std::tan(of.angleDown);
@@ -839,6 +910,29 @@ void HeadsetMirror::Frame(ID3D11Device* d, ID3D11DeviceContext* ctx, const std::
             draw(eyeView, 0, combine ? blendPremul.Get() : blendOpaque.Get());
         }
         c.Fade[2] = 0.f;
+    }
+    if (sharpenNow) { // the sharpened picture fills the window; then our layers on top as usual
+        ID3D11ShaderResourceView* none = nullptr;
+        ctx->OMSetRenderTargets(1, rtv.GetAddressOf(), nullptr);
+        const float full[4][2] = { { -1, 1 }, { 1, 1 }, { -1, -1 }, { 1, -1 } };
+        for (int i = 0; i < 4; i++) {
+            c.P[i][0] = full[i][0];
+            c.P[i][1] = full[i][1];
+            c.P[i][2] = 0.5f;
+            c.P[i][3] = 1;
+        }
+        c.UV[0] = c.UV[1] = 0;
+        c.UV[2] = c.UV[3] = 1;
+        c.Mode[0] = c.Mode[1] = c.Mode[2] = c.Mode[3] = 0;
+        c.Fade[2] = 0;
+        c.Fade[3] = sharpness;
+        ctx->UpdateSubresource(cb.Get(), 0, nullptr, &c, 0, 0);
+        ctx->OMSetBlendState(blendOpaque.Get(), nullptr, 0xffffffff);
+        ctx->PSSetShader(psSharpen.Get(), nullptr, 0);
+        ctx->PSSetShaderResources(0, 1, sharpSrv.GetAddressOf());
+        ctx->Draw(4, 0);
+        ctx->PSSetShaderResources(0, 1, &none);
+        ctx->PSSetShader(ps.Get(), nullptr, 0);
     }
 
     // every quad layer after the game's picture, where it really is
@@ -878,6 +972,9 @@ void HeadsetMirror::Frame(ID3D11Device* d, ID3D11DeviceContext* ctx, const std::
     }
     ID3D11ShaderResourceView* none = nullptr;
     ctx->PSSetShaderResources(0, 1, &none);
+    // Our saved state must not keep the window's buffer bound: ResizeBuffers then fails and the window only
+    // stretches the old, smaller picture (blurry after making the window bigger or full screen).
+    ctx->OMSetRenderTargets(0, nullptr, nullptr);
     c1->SwapDeviceContextState(prev.Get(), nullptr);
     GrabIfAsked(ctx);
     chain->Present(0, DXGI_PRESENT_DO_NOT_WAIT); // never hold the game up
