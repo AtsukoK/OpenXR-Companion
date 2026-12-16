@@ -77,6 +77,7 @@ public static class KeyboardPicker
                                            StringComparer.OrdinalIgnoreCase);
         var win = new Window
         {
+            Icon = OverviewPrototype.App.AppIcon,
             Title = "Pick a key", Width = 1180, Height = 560, WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = Brush.Parse("#1B1E23"),
         };

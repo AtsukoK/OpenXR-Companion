@@ -184,6 +184,7 @@ public class WristsPage : UserControl
         var sources = helper.Sources();
         var win = new Window
         {
+            Icon = OverviewPrototype.App.AppIcon,
             Title = "Add pages from another panel", Width = 760, Height = 640, WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = Brush.Parse("#1B1E23"),
         };

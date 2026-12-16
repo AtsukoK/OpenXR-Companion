@@ -18,6 +18,7 @@ public static class GamepadPicker
         string result = null;
         var win = new Window
         {
+            Icon = OverviewPrototype.App.AppIcon,
             Title = "Pick a gamepad button", Width = 820, Height = 600, WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = Brush.Parse("#1B1E23"),
         };

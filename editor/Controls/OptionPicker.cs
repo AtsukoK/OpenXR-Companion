@@ -14,6 +14,7 @@ public static class OptionPicker
         int picked = -1;
         var win = new Window
         {
+            Icon = OverviewPrototype.App.AppIcon,
             Title = title, Width = 980, Height = 720, WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = Brush.Parse("#1B1E23"),
         };

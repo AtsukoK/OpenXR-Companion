@@ -12,6 +12,7 @@ public static class Dialogs
     {
         var win = new Window
         {
+            Icon = OverviewPrototype.App.AppIcon,
             Title = title, SizeToContent = SizeToContent.WidthAndHeight, CanResize = false, MaxWidth = 520,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Brush.Parse("#23272E"),
         };
@@ -39,6 +40,7 @@ public static class Dialogs
     {
         var win = new Window
         {
+            Icon = OverviewPrototype.App.AppIcon,
             Title = title, SizeToContent = SizeToContent.WidthAndHeight, CanResize = false, MaxWidth = 560,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Brush.Parse("#23272E"),
         };
@@ -67,6 +69,7 @@ public static class Dialogs
     {
         var win = new Window
         {
+            Icon = OverviewPrototype.App.AppIcon,
             Title = title, SizeToContent = SizeToContent.WidthAndHeight, CanResize = false, MaxWidth = 560,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Brush.Parse("#23272E"),
         };

@@ -31,6 +31,7 @@ public static class ControllerButtonPicker
         (string, string)? result = null;
         var win = new Window
         {
+            Icon = OverviewPrototype.App.AppIcon,
             Title = "Pick a controller button", Width = 1200, Height = 820, WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = Brush.Parse("#1B1E23"),
         };

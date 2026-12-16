@@ -6,6 +6,17 @@ namespace OverviewPrototype;
 
 public partial class App : Application
 {
+    static Avalonia.Controls.WindowIcon appIcon;
+    /// the program icon, for the dialogs made in code (the main window sets it in MainWindow.axaml)
+    public static Avalonia.Controls.WindowIcon AppIcon
+    {
+        get
+        {
+            try { return appIcon ??= new Avalonia.Controls.WindowIcon(Avalonia.Platform.AssetLoader.Open(new System.Uri("avares://OpenXRCompanionEditor/Assets/app.ico"))); }
+            catch { return null; }
+        }
+    }
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()

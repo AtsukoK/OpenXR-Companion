@@ -3,6 +3,7 @@
         xmlns:local="using:OverviewPrototype"
         x:Class="OverviewPrototype.MainWindow"
         Title="OpenXR Companion - Profile Editor"
+        Icon="/Assets/app.ico"
         Width="1400" Height="900" MinWidth="640" MinHeight="480"
         Background="#1B1E23" FontFamily="Segoe UI">
   <LayoutTransformControl x:Name="ZoomHost">
