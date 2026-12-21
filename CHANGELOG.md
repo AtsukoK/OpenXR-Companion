@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.6 (2026-12-21)
 
 ### New
 - **Vulkan games show the wheels and panels:** wheels, wrist panels, the keyboard, the in-headset menu and the screen mirror now appear in Vulkan OpenXR games too (for example games run in an emulator). Before, those games only got the bindings. The headset mirror window is still D3D11 only.
@@ -11,6 +11,7 @@
 ### Improved
 - **Sharper headset mirror when the window is smaller than the headset picture:** a crisper shrink filter (also in Light mode, which before used a plain average).
 - **New Sharpness setting** (Settings > Headset mirror, 0 = off): sharpens edges in the game's picture for recordings; the wheel and panels are not sharpened.
+- **The editor has its own icon** (taskbar, main window and dialogs).
 
 ## v0.3.5 (2026-12-05)
 
