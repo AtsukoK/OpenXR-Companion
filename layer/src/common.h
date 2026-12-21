@@ -4,9 +4,14 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <d3d12.h>
+// Vulkan: declarations only. The layer links nothing from Vulkan; it loads the functions at run time from the
+// game's own vulkan-1.dll (see Gfx::Init), so games that do not use Vulkan never load it.
+#define VK_NO_PROTOTYPES
+#include <vulkan/vulkan.h>
 #define XR_USE_PLATFORM_WIN32
 #define XR_USE_GRAPHICS_API_D3D11
 #define XR_USE_GRAPHICS_API_D3D12
+#define XR_USE_GRAPHICS_API_VULKAN
 #include <openxr/openxr.h>
 #include <openxr/openxr_platform.h>
 #include <string>

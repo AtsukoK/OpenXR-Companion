@@ -44,6 +44,7 @@ OpenXR Companion is not associated with or endorsed by Valve.
 --------------------------------------------------------------------------------
 nlohmann/json (https://github.com/nlohmann/json): MIT licence, see third_party/nlohmann in the source.
 OpenXR SDK headers (https://github.com/KhronosGroup/OpenXR-SDK): Apache-2.0, see third_party/openxr-sdk in the source.
+Vulkan-Headers (https://github.com/KhronosGroup/Vulkan-Headers): Apache-2.0 OR MIT, see third_party/vulkan-headers in the source.
 
 --------------------------------------------------------------------------------
 The editor (OpenXRCompanionEditor.exe) is built with these libraries, packed inside the exe.

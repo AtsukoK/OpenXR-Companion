@@ -646,11 +646,13 @@ static void UpdateHeadsetMirror() {
         gMirror.sideMargin = gMirrorSet.sideMargin;
         gMirror.sharpness = gMirrorSet.sharpness;
         bool want = gMirrorSet.on && gSession.gfx.api == 11;
-        if (gMirrorSet.on && gSession.gfx.api == 12 && !gMirror.On()) {
+        if (gMirrorSet.on && gSession.gfx.api && gSession.gfx.api != 11 && !gMirror.On()) {
             static bool told = false;
             if (!told) {
                 told = true;
-                gEng.Toast("Headset mirror: this game uses D3D12, not supported yet", 4.0);
+                gEng.Toast(gSession.gfx.api == Gfx::kVulkan ? "Headset mirror: this game uses Vulkan, not supported yet"
+                                                            : "Headset mirror: this game uses D3D12, not supported yet",
+                           4.0);
             }
         }
         gMirror.SetOn(want);
@@ -884,8 +886,8 @@ static XrResult XRAPI_CALL Hook_xrCreateSession(XrInstance inst, const XrSession
     std::lock_guard l(gMx);
     gSession.handle = *s;
     gSession.gfx.Init(ci->next);
-    Log("session created, graphics api %d", gSession.gfx.api);
-    if (!gSession.gfx.api) Log("graphics API is not D3D11/D3D12: the wheel will not be drawn, bindings still work");
+    Log("session created, graphics api %s", gSession.gfx.api == 11 ? "D3D11" : gSession.gfx.api == 12 ? "D3D12" : gSession.gfx.api == Gfx::kVulkan ? "Vulkan" : "none");
+    if (!gSession.gfx.api) Log("graphics API is not D3D11/D3D12/Vulkan: the wheel will not be drawn, bindings still work");
     XrReferenceSpaceCreateInfo rs{ XR_TYPE_REFERENCE_SPACE_CREATE_INFO };
     rs.poseInReferenceSpace.orientation.w = 1;
     rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL;

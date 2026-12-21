@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### New
+- **Vulkan games show the wheels and panels:** wheels, wrist panels, the keyboard, the in-headset menu and the screen mirror now appear in Vulkan OpenXR games too (for example games run in an emulator). Before, those games only got the bindings. The headset mirror window is still D3D11 only.
+
 ### Fixed
 - **Headset mirror stays sharp after making its window bigger or full screen:** the window used to keep drawing at its starting size (1280x720) and only stretched that picture.
 

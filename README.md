@@ -238,7 +238,8 @@ Turn it off for one game with the **Master switch** on that game's profile, or e
 ### Limits
 
 - OpenXR games only. Games that use the SteamVR (OpenVR) or Oculus LibOVR API never load OpenXR layers.
-- Wheels and panels are drawn for D3D11 and D3D12 games. Vulkan or OpenGL games still get the bindings, but no visible menus.
+- Wheels and panels are drawn for D3D11, D3D12 and Vulkan games. OpenGL games still get the bindings, but no visible menus.
+- The headset mirror works only in D3D11 games for now.
 - Keys go to the foreground window.
 - Multiplayer games with anti-cheat may object to any injected layer.
 

@@ -1,3 +1,16 @@
+# RESUME HERE (2026-12-21): Vulkan drawing (branch vulkan-drawing off mirror-sharpness, local, not pushed)
+User asked for Vulkan drawing (for Bloodborne VR on shadPS4, which is Vulkan + OpenXR). D2R VR is D3D12, already covered.
+- panel.h/.cpp: Gfx::Vk loads the game's vulkan-1.dll at run time (VK_NO_PROTOTYPES, nothing linked), own command pool
+  with a ring of 3 command buffers + fences; Panel uploads through per-panel host-visible staging buffers and
+  vkCmdCopyBufferToImage on the game's queue inside xrEndFrame (UNDEFINED -> TRANSFER_DST -> COLOR_ATTACHMENT_OPTIMAL).
+  Formats B8G8R8A8/R8G8B8A8 SRGB/UNORM. Headset mirror stays D3D11 only (toast now names Vulkan too).
+- third_party/vulkan-headers: Khronos C headers only, commit b32b336 (README.txt there), notice added.
+- Test: VulkanPanelRun on the real GPU (skips when no Vulkan, e.g. CI): BGRA + RGBA pixel-exact, ~0.06-0.09 ms/upload.
+  All layer tests 0 failures. Not run under the Vulkan validation layers (no SDK installed).
+- INSTALLED in G:/Claude/OpenXR Companion Testing (x64 + x86 DLLs), backup _backup_2026-12-21_before_vulkan;
+  test list "TESTING NOTES 2026-12-21 vulkan drawing.md" there. Untested in a headset.
+- Possible next: headset mirror for D3D12/Vulkan; OpenGL drawing.
+
 # RESUME HERE (2026-12-12): headset mirror sharpness (branch mirror-sharpness, commit 3f80bbe, local, not pushed)
 User's ShadowPlay clip of the mirror looked soft. Built + INSTALLED in G:/Claude/OpenXR Companion Testing (x64 + x86 + editor),
 backup _backup_2026-12-12_before_mirror_sharpness; test list "TESTING NOTES 2026-12-12 mirror sharpness.md" there. Untested in headset.

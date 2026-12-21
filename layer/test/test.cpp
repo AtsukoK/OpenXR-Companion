@@ -442,6 +442,264 @@ static bool D3D12PanelRun(std::vector<uint32_t>& got, uint32_t& want, int& uploa
     return ok;
 }
 
+// ---------------- Vulkan panel uploads on this PC's GPU, with a pretend swapchain of 3 real Vulkan images
+namespace fakevk {
+static std::vector<VkImage> imgs;
+static int64_t format = VK_FORMAT_B8G8R8A8_UNORM;
+static uint32_t next = 0, acquired = 0;
+static XrResult XRAPI_CALL Formats(XrSession, uint32_t cap, uint32_t* n, int64_t* f) {
+    *n = 1;
+    if (cap && f) f[0] = format;
+    return XR_SUCCESS;
+}
+static XrResult XRAPI_CALL Images(XrSwapchain, uint32_t cap, uint32_t* n, XrSwapchainImageBaseHeader* h) {
+    *n = (uint32_t)imgs.size();
+    if (cap && h)
+        for (uint32_t i = 0; i < cap && i < imgs.size(); i++) {
+            if (((XrSwapchainImageVulkanKHR*)h)[i].type != XR_TYPE_SWAPCHAIN_IMAGE_VULKAN_KHR) return XR_ERROR_VALIDATION_FAILURE;
+            ((XrSwapchainImageVulkanKHR*)h)[i].image = imgs[i];
+        }
+    return XR_SUCCESS;
+}
+static XrResult XRAPI_CALL Acquire(XrSwapchain, const XrSwapchainImageAcquireInfo*, uint32_t* i) {
+    *i = acquired = next;
+    next = (next + 1) % (uint32_t)imgs.size();
+    return XR_SUCCESS;
+}
+} // namespace fakevk
+
+// Uploads several frames through Panel::Upload into real Vulkan images and reads the last one back.
+// false + why when this PC has no Vulkan GPU (then the test is skipped, not failed).
+static bool VulkanPanelRun(int64_t fmt, std::vector<uint32_t>& got, uint32_t& want, int& uploads, double& msPerUpload, std::string& why) {
+    HMODULE m = LoadLibraryW(L"vulkan-1.dll");
+    auto gipa = m ? (PFN_vkGetInstanceProcAddr)GetProcAddress(m, "vkGetInstanceProcAddr") : nullptr;
+    if (!gipa) {
+        why = "(no vulkan-1.dll)";
+        return false;
+    }
+    auto createInstance = (PFN_vkCreateInstance)gipa(nullptr, "vkCreateInstance");
+    VkApplicationInfo app{ VK_STRUCTURE_TYPE_APPLICATION_INFO };
+    app.apiVersion = VK_API_VERSION_1_0;
+    VkInstanceCreateInfo ici{ VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO };
+    ici.pApplicationInfo = &app;
+    VkInstance inst = VK_NULL_HANDLE;
+    if (!createInstance || createInstance(&ici, nullptr, &inst) != VK_SUCCESS) {
+        why = "(no Vulkan instance)";
+        return false;
+    }
+#define VI(x) auto x = (PFN_vk##x)gipa(inst, "vk" #x)
+    VI(DestroyInstance);
+    VI(EnumeratePhysicalDevices);
+    VI(GetPhysicalDeviceQueueFamilyProperties);
+    VI(GetPhysicalDeviceMemoryProperties);
+    VI(CreateDevice);
+    VI(GetDeviceProcAddr);
+#undef VI
+    uint32_t nd = 0;
+    EnumeratePhysicalDevices(inst, &nd, nullptr);
+    std::vector<VkPhysicalDevice> pds(nd);
+    if (nd) EnumeratePhysicalDevices(inst, &nd, pds.data());
+    if (!nd) {
+        DestroyInstance(inst, nullptr);
+        why = "(no Vulkan GPU)";
+        return false;
+    }
+    VkPhysicalDevice pd = pds[0];
+    uint32_t nq = 0;
+    GetPhysicalDeviceQueueFamilyProperties(pd, &nq, nullptr);
+    std::vector<VkQueueFamilyProperties> qf(nq);
+    GetPhysicalDeviceQueueFamilyProperties(pd, &nq, qf.data());
+    uint32_t fam = 0;
+    for (uint32_t i = 0; i < nq; i++)
+        if (qf[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) {
+            fam = i;
+            break;
+        }
+    float prio = 1;
+    VkDeviceQueueCreateInfo qci{ VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO };
+    qci.queueFamilyIndex = fam;
+    qci.queueCount = 1;
+    qci.pQueuePriorities = &prio;
+    VkDeviceCreateInfo dci{ VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO };
+    dci.queueCreateInfoCount = 1;
+    dci.pQueueCreateInfos = &qci;
+    VkDevice dev = VK_NULL_HANDLE;
+    if (CreateDevice(pd, &dci, nullptr, &dev) != VK_SUCCESS) {
+        DestroyInstance(inst, nullptr);
+        why = "(no Vulkan device)";
+        return false;
+    }
+#define VD(x) auto x = (PFN_vk##x)GetDeviceProcAddr(dev, "vk" #x)
+    VD(DestroyDevice);
+    VD(GetDeviceQueue);
+    VD(CreateImage);
+    VD(DestroyImage);
+    VD(GetImageMemoryRequirements);
+    VD(AllocateMemory);
+    VD(FreeMemory);
+    VD(BindImageMemory);
+    VD(CreateBuffer);
+    VD(DestroyBuffer);
+    VD(GetBufferMemoryRequirements);
+    VD(BindBufferMemory);
+    VD(MapMemory);
+    VD(CreateCommandPool);
+    VD(DestroyCommandPool);
+    VD(AllocateCommandBuffers);
+    VD(BeginCommandBuffer);
+    VD(EndCommandBuffer);
+    VD(CmdPipelineBarrier);
+    VD(CmdCopyImageToBuffer);
+    VD(QueueSubmit);
+    VD(QueueWaitIdle);
+#undef VD
+    VkQueue q = VK_NULL_HANDLE;
+    GetDeviceQueue(dev, fam, 0, &q);
+    VkPhysicalDeviceMemoryProperties mp{};
+    GetPhysicalDeviceMemoryProperties(pd, &mp);
+    auto memType = [&](uint32_t bits, VkMemoryPropertyFlags want) {
+        for (uint32_t i = 0; i < mp.memoryTypeCount; i++)
+            if ((bits & (1u << i)) && (mp.memoryTypes[i].propertyFlags & want) == want) return i;
+        return 0u;
+    };
+    const int W = 64, H = 32;
+    std::vector<VkDeviceMemory> mems;
+    for (int i = 0; i < 3; i++) {
+        VkImageCreateInfo ic{ VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
+        ic.imageType = VK_IMAGE_TYPE_2D;
+        ic.format = (VkFormat)fmt;
+        ic.extent = { (uint32_t)W, (uint32_t)H, 1 };
+        ic.mipLevels = 1;
+        ic.arrayLayers = 1;
+        ic.samples = VK_SAMPLE_COUNT_1_BIT;
+        ic.tiling = VK_IMAGE_TILING_OPTIMAL;
+        ic.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+        VkImage img = VK_NULL_HANDLE;
+        CreateImage(dev, &ic, nullptr, &img);
+        VkMemoryRequirements r{};
+        GetImageMemoryRequirements(dev, img, &r);
+        VkMemoryAllocateInfo ai{ VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
+        ai.allocationSize = r.size;
+        ai.memoryTypeIndex = memType(r.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        VkDeviceMemory dm = VK_NULL_HANDLE;
+        AllocateMemory(dev, &ai, nullptr, &dm);
+        BindImageMemory(dev, img, dm, 0);
+        fakevk::imgs.push_back(img);
+        mems.push_back(dm);
+    }
+    // Our own command buffer: the images start in COLOR_ATTACHMENT_OPTIMAL like a runtime's, and the readback.
+    VkCommandPoolCreateInfo pci{ VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
+    pci.queueFamilyIndex = fam;
+    pci.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+    VkCommandPool pool = VK_NULL_HANDLE;
+    CreateCommandPool(dev, &pci, nullptr, &pool);
+    VkCommandBufferAllocateInfo cai{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO };
+    cai.commandPool = pool;
+    cai.commandBufferCount = 1;
+    VkCommandBuffer cb = VK_NULL_HANDLE;
+    AllocateCommandBuffers(dev, &cai, &cb);
+    auto runOnce = [&](auto record) {
+        VkCommandBufferBeginInfo bi{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
+        BeginCommandBuffer(cb, &bi);
+        record();
+        EndCommandBuffer(cb);
+        VkSubmitInfo si{ VK_STRUCTURE_TYPE_SUBMIT_INFO };
+        si.commandBufferCount = 1;
+        si.pCommandBuffers = &cb;
+        QueueSubmit(q, 1, &si, VK_NULL_HANDLE);
+        QueueWaitIdle(q);
+    };
+    auto barrier = [&](VkImage img, VkImageLayout from, VkImageLayout to) {
+        VkImageMemoryBarrier b{ VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER };
+        b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        b.image = img;
+        b.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+        b.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
+        b.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+        b.oldLayout = from;
+        b.newLayout = to;
+        CmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, nullptr, 0, nullptr, 1, &b);
+    };
+    runOnce([&] {
+        for (auto img : fakevk::imgs)
+            barrier(img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+    });
+
+    fakevk::format = fmt;
+    fakevk::next = 0;
+    XrFns f;
+    f.EnumerateSwapchainFormats = fakevk::Formats;
+    f.CreateSwapchain = fake12::Create;
+    f.DestroySwapchain = fake12::Destroy;
+    f.EnumerateSwapchainImages = fakevk::Images;
+    f.AcquireSwapchainImage = fakevk::Acquire;
+    f.WaitSwapchainImage = fake12::Wait;
+    f.ReleaseSwapchainImage = fake12::Release;
+    XrGraphicsBindingVulkanKHR gb{ XR_TYPE_GRAPHICS_BINDING_VULKAN_KHR };
+    gb.instance = inst;
+    gb.physicalDevice = pd;
+    gb.device = dev;
+    gb.queueFamilyIndex = fam;
+    gb.queueIndex = 0;
+    Gfx g;
+    g.Init(&gb);
+    bool ok = g.api == Gfx::kVulkan;
+    Panel pn;
+    ok = ok && pn.Create((XrSession)(uintptr_t)1, g, f, W, H);
+    std::vector<uint32_t> px(W * H);
+    uploads = 10;
+    double t0 = NowSec();
+    for (int i = 0; i < uploads && ok; i++) {
+        want = 0xFF000000u | (uint32_t)(i * 20) << 16 | 0x3366u;
+        std::fill(px.begin(), px.end(), want);
+        px[1] = 0x80402010u; // one pixel with every channel different, to see the red/blue order
+        ok = pn.Upload(g, f, px);
+    }
+    msPerUpload = (NowSec() - t0) * 1000.0 / uploads;
+    if (ok) {
+        g.WaitFence(g.fenceVal); // our last copy is done
+        VkBufferCreateInfo bci{ VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
+        bci.size = (VkDeviceSize)W * H * 4;
+        bci.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+        VkBuffer rb = VK_NULL_HANDLE;
+        CreateBuffer(dev, &bci, nullptr, &rb);
+        VkMemoryRequirements r{};
+        GetBufferMemoryRequirements(dev, rb, &r);
+        VkMemoryAllocateInfo ai{ VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
+        ai.allocationSize = r.size;
+        ai.memoryTypeIndex = memType(r.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+        VkDeviceMemory rm = VK_NULL_HANDLE;
+        AllocateMemory(dev, &ai, nullptr, &rm);
+        BindBufferMemory(dev, rb, rm, 0);
+        VkImage img = fakevk::imgs[fakevk::acquired];
+        runOnce([&] {
+            barrier(img, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+            VkBufferImageCopy c{};
+            c.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+            c.imageExtent = { (uint32_t)W, (uint32_t)H, 1 };
+            CmdCopyImageToBuffer(cb, img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, rb, 1, &c);
+            barrier(img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+        });
+        void* mm = nullptr;
+        MapMemory(dev, rm, 0, VK_WHOLE_SIZE, 0, &mm);
+        got.assign((uint32_t*)mm, (uint32_t*)mm + W * H);
+        DestroyBuffer(dev, rb, nullptr);
+        FreeMemory(dev, rm, nullptr);
+    }
+    pn.Destroy(f);
+    g.Release();
+    DestroyCommandPool(dev, pool, nullptr);
+    for (auto img : fakevk::imgs)
+        DestroyImage(dev, img, nullptr);
+    for (auto dm : mems)
+        FreeMemory(dev, dm, nullptr);
+    fakevk::imgs.clear();
+    DestroyDevice(dev, nullptr);
+    DestroyInstance(inst, nullptr);
+    if (!ok) why = "(panel create/upload failed)";
+    return ok;
+}
+
 // The game suggests bindings for one controller type; `sent` = what reaches the runtime for it (the game's and ours).
 static bool SuggestThroughLayer(const char* profilePath, const std::vector<const char*>& gamePaths, std::vector<std::string>& sent,
                                 std::string& why) {
@@ -1447,6 +1705,31 @@ int main(int argc, char** argv) {
             snprintf(b, sizeof b, "D3D12 panel: %.2f ms per upload", ms);
             printf("info: %s\n", b);
         }
+    }
+    // ---------------- Vulkan panel uploads (BGRA and RGBA swapchains); skipped on a PC without a Vulkan GPU (CI)
+    for (int64_t fmt : { (int64_t)VK_FORMAT_B8G8R8A8_UNORM, (int64_t)VK_FORMAT_R8G8B8A8_UNORM }) {
+        const bool rgba = fmt == VK_FORMAT_R8G8B8A8_UNORM;
+        std::vector<uint32_t> got;
+        uint32_t want = 0;
+        int n = 0;
+        double ms = 0;
+        std::string why;
+        bool ran = VulkanPanelRun(fmt, got, want, n, ms, why);
+        if (!ran && why != "(panel create/upload failed)") {
+            printf("info: Vulkan panel test skipped %s\n", why.c_str());
+            continue;
+        }
+        CHECK(ran, ("Vulkan panel: uploads run " + why).c_str());
+        if (!ran) continue;
+        auto sw = [&](uint32_t c) { return rgba ? (c & 0xFF00FF00) | ((c >> 16) & 0xFF) | ((c & 0xFF) << 16) : c; };
+        bool all = got.size() > 2;
+        for (size_t i = 0; i < got.size(); i++)
+            if (got[i] != sw(i == 1 ? 0x80402010u : want)) all = false;
+        char b[200];
+        snprintf(b, sizeof b, "Vulkan panel (%s): the last of %d uploads reaches the swapchain image (%08X / %08X, wanted %08X / %08X)",
+                 rgba ? "RGBA" : "BGRA", n, got.empty() ? 0u : got[0], got.size() > 1 ? got[1] : 0u, sw(want), sw(0x80402010u));
+        CHECK(all, b);
+        printf("info: Vulkan panel (%s): %.3f ms per upload\n", rgba ? "RGBA" : "BGRA", ms);
     }
     // ---------------- head smoothing through the real layer DLL and a pretend runtime (Unreal-style and Unity-style games)
     {

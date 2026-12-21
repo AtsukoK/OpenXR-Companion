@@ -39,18 +39,238 @@ void Gfx::Init(const void* chain) {
             api = 12;
             return;
         }
+        // XR_KHR_vulkan_enable and _enable2 use the same binding struct (the second is an alias).
+        if (h->type == XR_TYPE_GRAPHICS_BINDING_VULKAN_KHR) {
+            if (vk.Load(*(const XrGraphicsBindingVulkanKHR*)h)) api = kVulkan;
+            return;
+        }
     }
     api = 0;
 }
 void Gfx::Release() {
     if (fence) WaitFence(fenceVal); // nothing of ours still running on the GPU before the lists go
     if (ev) CloseHandle(ev);
+    if (api == kVulkan) vk.Free();
     *this = Gfx{}; // drops every ComPtr
 }
 
 void Gfx::WaitFence(UINT64 v) {
+    if (api == kVulkan) {
+        // v was submitted in the slot that still holds it; if that slot has moved on, v was waited for already.
+        for (int i = 0; i < kRing; i++)
+            if (v && slotFence[i] == v && vk.done[i]) vk.WaitForFences(vk.device, 1, &vk.done[i], VK_TRUE, 1000000000ull);
+        return;
+    }
     if (!fence || fence->GetCompletedValue() >= v) return;
     if (ev && SUCCEEDED(fence->SetEventOnCompletion(v, ev))) WaitForSingleObject(ev, 1000);
+}
+
+// ---------- Vulkan ----------
+static const uint64_t kVkWaitNs = 1000000000ull; // 1 s: never hang the game's frame on our own GPU work
+
+bool Gfx::Vk::Load(const XrGraphicsBindingVulkanKHR& b) {
+    *this = Vk{};
+    // The game's Vulkan loader is already in the process (it made the device). LoadLibrary only adds a reference.
+    HMODULE m = GetModuleHandleW(L"vulkan-1.dll");
+    if (!m) m = LoadLibraryW(L"vulkan-1.dll");
+    auto gipa = m ? (PFN_vkGetInstanceProcAddr)GetProcAddress(m, "vkGetInstanceProcAddr") : nullptr;
+    if (!gipa || !b.instance || !b.device) {
+        Log("vulkan: no vulkan-1.dll or no device in the binding, panels will not be drawn");
+        return false;
+    }
+    instance = b.instance;
+    phys = b.physicalDevice;
+    device = b.device;
+    family = b.queueFamilyIndex;
+    GetDeviceProcAddr = (PFN_vkGetDeviceProcAddr)gipa(instance, "vkGetDeviceProcAddr");
+    auto memProps = (PFN_vkGetPhysicalDeviceMemoryProperties)gipa(instance, "vkGetPhysicalDeviceMemoryProperties");
+    if (!GetDeviceProcAddr || !memProps) {
+        Log("vulkan: instance functions missing");
+        *this = Vk{};
+        return false;
+    }
+    memProps(phys, &mem);
+    bool ok = true;
+#define VKD(x)                                                                                                                             \
+    x = (PFN_vk##x)GetDeviceProcAddr(device, "vk" #x);                                                                                     \
+    if (!x) {                                                                                                                              \
+        Log("vulkan: vk" #x " missing");                                                                                                   \
+        ok = false;                                                                                                                        \
+    }
+    VKD(GetDeviceQueue)
+    VKD(CreateCommandPool)
+    VKD(DestroyCommandPool)
+    VKD(AllocateCommandBuffers)
+    VKD(FreeCommandBuffers)
+    VKD(BeginCommandBuffer)
+    VKD(EndCommandBuffer)
+    VKD(ResetCommandBuffer)
+    VKD(CmdPipelineBarrier)
+    VKD(CmdCopyBufferToImage)
+    VKD(QueueSubmit)
+    VKD(CreateFence)
+    VKD(DestroyFence)
+    VKD(WaitForFences)
+    VKD(ResetFences)
+    VKD(CreateBuffer)
+    VKD(DestroyBuffer)
+    VKD(GetBufferMemoryRequirements)
+    VKD(AllocateMemory)
+    VKD(FreeMemory)
+    VKD(BindBufferMemory)
+    VKD(MapMemory)
+    VKD(UnmapMemory)
+#undef VKD
+    if (!ok) {
+        *this = Vk{};
+        return false;
+    }
+    GetDeviceQueue(device, family, b.queueIndex, &queue);
+    VkCommandPoolCreateInfo pci{ VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
+    pci.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT | VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
+    pci.queueFamilyIndex = family;
+    VkResult r = queue ? CreateCommandPool(device, &pci, nullptr, &pool) : VK_ERROR_INITIALIZATION_FAILED;
+    if (r == VK_SUCCESS) {
+        VkCommandBufferAllocateInfo ai{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO };
+        ai.commandPool = pool;
+        ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        ai.commandBufferCount = kRing;
+        r = AllocateCommandBuffers(device, &ai, cmd);
+    }
+    VkFenceCreateInfo fci{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
+    fci.flags = VK_FENCE_CREATE_SIGNALED_BIT; // the first use of each slot does not wait
+    for (int i = 0; i < kRing && r == VK_SUCCESS; i++)
+        r = CreateFence(device, &fci, nullptr, &done[i]);
+    if (r != VK_SUCCESS) {
+        Log("vulkan: command pool / fences failed %d", (int)r);
+        Free();
+        *this = Vk{};
+        return false;
+    }
+    Log("vulkan: device ready (queue family %u, index %u)", family, b.queueIndex);
+    return true;
+}
+
+void Gfx::Vk::Free() {
+    if (!device) return;
+    for (auto& f : done)
+        if (f) {
+            WaitForFences(device, 1, &f, VK_TRUE, kVkWaitNs);
+            DestroyFence(device, f, nullptr);
+            f = VK_NULL_HANDLE;
+        }
+    if (pool) {
+        if (cmd[0]) FreeCommandBuffers(device, pool, kRing, cmd);
+        DestroyCommandPool(device, pool, nullptr);
+    }
+    pool = VK_NULL_HANDLE;
+    for (auto& c : cmd)
+        c = VK_NULL_HANDLE;
+}
+
+bool VkStaging::Ensure(Gfx& g, VkDeviceSize need) {
+    if (buf && size >= need) return true;
+    Free(g);
+    auto& v = g.vk;
+    VkBufferCreateInfo bi{ VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
+    bi.size = need;
+    bi.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    bi.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    if (v.CreateBuffer(v.device, &bi, nullptr, &buf) != VK_SUCCESS) {
+        buf = VK_NULL_HANDLE;
+        return false;
+    }
+    VkMemoryRequirements req{};
+    v.GetBufferMemoryRequirements(v.device, buf, &req);
+    const VkMemoryPropertyFlags want = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    uint32_t type = UINT32_MAX;
+    for (uint32_t i = 0; i < v.mem.memoryTypeCount; i++)
+        if ((req.memoryTypeBits & (1u << i)) && (v.mem.memoryTypes[i].propertyFlags & want) == want) {
+            type = i;
+            break;
+        }
+    VkMemoryAllocateInfo mi{ VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
+    mi.allocationSize = req.size;
+    mi.memoryTypeIndex = type;
+    if (type == UINT32_MAX || v.AllocateMemory(v.device, &mi, nullptr, &mem) != VK_SUCCESS ||
+        v.BindBufferMemory(v.device, buf, mem, 0) != VK_SUCCESS || v.MapMemory(v.device, mem, 0, VK_WHOLE_SIZE, 0, &map) != VK_SUCCESS) {
+        Log("vulkan: staging buffer of %llu bytes failed", (unsigned long long)need);
+        Free(g);
+        return false;
+    }
+    size = need;
+    return true;
+}
+
+void VkStaging::Free(Gfx& g) {
+    auto& v = g.vk;
+    if (v.device) {
+        if (map) v.UnmapMemory(v.device, mem);
+        if (buf) v.DestroyBuffer(v.device, buf, nullptr);
+        if (mem) v.FreeMemory(v.device, mem, nullptr);
+    }
+    *this = VkStaging{};
+}
+
+bool Panel::UploadVulkan(Gfx& g, VkImage img, const uint32_t* src) {
+    auto& v = g.vk;
+    if (!v.pool || !img) return false;
+    vkGfx = &g;
+    int u = uploadNext;
+    uploadNext = (uploadNext + 1) % Gfx::kRing;
+    g.WaitFence(uploadFence[u]); // this staging buffer's last copy (three uploads ago) is done
+    const VkDeviceSize total = (VkDeviceSize)w * h * 4;
+    if (!vkUp[u].Ensure(g, total)) return false;
+    memcpy(vkUp[u].map, src, (size_t)total); // coherent memory: visible to the GPU at submit
+
+    int k = g.slot;
+    if (v.WaitForFences(v.device, 1, &v.done[k], VK_TRUE, kVkWaitNs) != VK_SUCCESS) return false; // still busy: skip this picture
+    g.slot = (g.slot + 1) % Gfx::kRing;
+    VkCommandBuffer cb = v.cmd[k];
+    v.ResetCommandBuffer(cb, 0);
+    VkCommandBufferBeginInfo bi{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
+    bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    if (v.BeginCommandBuffer(cb, &bi) != VK_SUCCESS) return false;
+
+    // The runtime hands the image over in COLOR_ATTACHMENT_OPTIMAL and wants it back that way. We overwrite every
+    // pixel, so the old contents (UNDEFINED) do not matter.
+    VkImageMemoryBarrier b{ VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER };
+    b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    b.image = img;
+    b.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+    b.srcAccessMask = 0;
+    b.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    b.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    b.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    v.CmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &b);
+    VkBufferImageCopy c{};
+    c.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+    c.imageExtent = { (uint32_t)w, (uint32_t)h, 1 };
+    v.CmdCopyBufferToImage(cb, vkUp[u].buf, img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
+    b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    b.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    b.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    b.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    v.CmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, nullptr, 0, nullptr, 1, &b);
+    if (v.EndCommandBuffer(cb) != VK_SUCCESS) return false;
+
+    // Submitted on the game's queue inside its xrEndFrame, where OpenXR already requires the game to leave the
+    // queue to the runtime; the copy lands before xrReleaseSwapchainImage, so the compositor sees it in order.
+    v.ResetFences(v.device, 1, &v.done[k]);
+    VkSubmitInfo si{ VK_STRUCTURE_TYPE_SUBMIT_INFO };
+    si.commandBufferCount = 1;
+    si.pCommandBuffers = &cb;
+    VkResult r = v.QueueSubmit(v.queue, 1, &si, v.done[k]);
+    if (r != VK_SUCCESS) {
+        static bool logged = false;
+        if (!logged) Log("vulkan: vkQueueSubmit failed %d", (int)r);
+        logged = true;
+        v.QueueSubmit(v.queue, 0, nullptr, v.done[k]); // keep the fence usable
+        return false;
+    }
+    g.slotFence[k] = ++g.fenceVal;
+    uploadFence[u] = g.fenceVal;
+    return true;
 }
 
 // ---------- swapchain panel ----------
@@ -60,10 +280,13 @@ bool Panel::Create(XrSession s, Gfx& g, const XrFns& f, int W, int H) {
     f.EnumerateSwapchainFormats(s, 0, &n, nullptr);
     std::vector<int64_t> fmts(n);
     f.EnumerateSwapchainFormats(s, n, &n, fmts.data());
-    const int64_t pref[] = { DXGI_FORMAT_B8G8R8A8_UNORM_SRGB, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, DXGI_FORMAT_B8G8R8A8_UNORM,
-                             DXGI_FORMAT_R8G8B8A8_UNORM };
+    const bool vk = g.api == Gfx::kVulkan;
+    const int64_t prefDx[] = { DXGI_FORMAT_B8G8R8A8_UNORM_SRGB, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, DXGI_FORMAT_B8G8R8A8_UNORM,
+                               DXGI_FORMAT_R8G8B8A8_UNORM };
+    const int64_t prefVk[] = { VK_FORMAT_B8G8R8A8_SRGB, VK_FORMAT_R8G8B8A8_SRGB, VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM };
+    const int64_t* pref = vk ? prefVk : prefDx;
     int64_t fmt = 0;
-    for (auto p : pref)
+    for (auto p : std::vector<int64_t>(pref, pref + 4))
         if (std::find(fmts.begin(), fmts.end(), p) != fmts.end()) {
             fmt = p;
             break;
@@ -72,7 +295,8 @@ bool Panel::Create(XrSession s, Gfx& g, const XrFns& f, int W, int H) {
         Log("panel: no usable swapchain format");
         return false;
     }
-    swapRB = fmt == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB || fmt == DXGI_FORMAT_R8G8B8A8_UNORM;
+    swapRB = vk ? (fmt == VK_FORMAT_R8G8B8A8_SRGB || fmt == VK_FORMAT_R8G8B8A8_UNORM)
+                : (fmt == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB || fmt == DXGI_FORMAT_R8G8B8A8_UNORM);
 
     XrSwapchainCreateInfo ci{ XR_TYPE_SWAPCHAIN_CREATE_INFO };
     ci.usageFlags = XR_SWAPCHAIN_USAGE_SAMPLED_BIT | XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT | XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT;
@@ -94,7 +318,13 @@ bool Panel::Create(XrSession s, Gfx& g, const XrFns& f, int W, int H) {
     uint32_t cnt = 0;
     f.EnumerateSwapchainImages(sc, 0, &cnt, nullptr);
     imgs.clear();
-    if (g.api == 11) {
+    vkImgs.clear();
+    if (vk) {
+        std::vector<XrSwapchainImageVulkanKHR> im(cnt, { XR_TYPE_SWAPCHAIN_IMAGE_VULKAN_KHR });
+        f.EnumerateSwapchainImages(sc, cnt, &cnt, (XrSwapchainImageBaseHeader*)im.data());
+        for (auto& i : im)
+            vkImgs.push_back(i.image);
+    } else if (g.api == 11) {
         std::vector<XrSwapchainImageD3D11KHR> im(cnt, { XR_TYPE_SWAPCHAIN_IMAGE_D3D11_KHR });
         f.EnumerateSwapchainImages(sc, cnt, &cnt, (XrSwapchainImageBaseHeader*)im.data());
         for (auto& i : im)
@@ -128,7 +358,9 @@ bool Panel::Upload(Gfx& g, const XrFns& f, const std::vector<uint32_t>& px) {
     wi.timeout = XR_INFINITE_DURATION;
     f.WaitSwapchainImage(sc, &wi);
 
-    if (g.api == 11) {
+    if (g.api == Gfx::kVulkan) {
+        if (idx < vkImgs.size()) UploadVulkan(g, vkImgs[idx], src);
+    } else if (g.api == 11) {
         g.ctx->UpdateSubresource((ID3D11Texture2D*)imgs[idx], 0, nullptr, src, w * 4, 0);
     } else if (g.api == 12 && g.fence) {
         auto* tex = (ID3D12Resource*)imgs[idx];
@@ -196,6 +428,20 @@ bool Panel::Upload(Gfx& g, const XrFns& f, const std::vector<uint32_t>& px) {
 }
 
 void Panel::Destroy(const XrFns& f) {
+    // Vulkan: wait for our copies before the swapchain and the staging buffers go. If the session's Gfx has been
+    // released already, its device may be gone: then the buffers are left alone.
+    if (vkGfx) {
+        bool live = vkGfx->api == Gfx::kVulkan && vkGfx->vk.device;
+        for (int i = 0; i < Gfx::kRing; i++) {
+            if (live) {
+                vkGfx->WaitFence(uploadFence[i]);
+                vkUp[i].Free(*vkGfx);
+            }
+            vkUp[i] = VkStaging{};
+        }
+        vkGfx = nullptr;
+    }
+    vkImgs.clear();
     if (sc != XR_NULL_HANDLE && f.DestroySwapchain) f.DestroySwapchain(sc);
     sc = XR_NULL_HANDLE;
     if (fence) { // the GPU may still be copying from our staging buffers

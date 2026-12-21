@@ -17,7 +17,8 @@ struct XrFns {
 // Release() waits for our GPU work first, then drops them.
 struct Gfx {
     template <class T> using Com = Microsoft::WRL::ComPtr<T>;
-    int api = 0; // 0 none, 11 = D3D11, 12 = D3D12
+    static const int kVulkan = 2;
+    int api = 0; // 0 none, 11 = D3D11, 12 = D3D12, kVulkan = Vulkan
     Com<ID3D11Device> d11;
     Com<ID3D11DeviceContext> ctx;
     Com<ID3D12Device> d12;
@@ -32,9 +33,60 @@ struct Gfx {
     Com<ID3D12Fence> fence;
     UINT64 fenceVal = 0;
     HANDLE ev = nullptr; // owned: closed in Release()
+
+    // Vulkan: the game's device and queue (not ours, never destroyed), and our own command pool with a ring of
+    // command buffers, each with a fence. slotFence[] / fenceVal number the submissions like on D3D12.
+    struct Vk {
+        VkInstance instance = VK_NULL_HANDLE;
+        VkPhysicalDevice phys = VK_NULL_HANDLE;
+        VkDevice device = VK_NULL_HANDLE;
+        VkQueue queue = VK_NULL_HANDLE;
+        uint32_t family = 0;
+        VkPhysicalDeviceMemoryProperties mem{};
+        VkCommandPool pool = VK_NULL_HANDLE;
+        VkCommandBuffer cmd[kRing]{};
+        VkFence done[kRing]{};
+        PFN_vkGetDeviceProcAddr GetDeviceProcAddr = nullptr;
+        PFN_vkGetDeviceQueue GetDeviceQueue = nullptr;
+        PFN_vkCreateCommandPool CreateCommandPool = nullptr;
+        PFN_vkDestroyCommandPool DestroyCommandPool = nullptr;
+        PFN_vkAllocateCommandBuffers AllocateCommandBuffers = nullptr;
+        PFN_vkFreeCommandBuffers FreeCommandBuffers = nullptr;
+        PFN_vkBeginCommandBuffer BeginCommandBuffer = nullptr;
+        PFN_vkEndCommandBuffer EndCommandBuffer = nullptr;
+        PFN_vkResetCommandBuffer ResetCommandBuffer = nullptr;
+        PFN_vkCmdPipelineBarrier CmdPipelineBarrier = nullptr;
+        PFN_vkCmdCopyBufferToImage CmdCopyBufferToImage = nullptr;
+        PFN_vkQueueSubmit QueueSubmit = nullptr;
+        PFN_vkCreateFence CreateFence = nullptr;
+        PFN_vkDestroyFence DestroyFence = nullptr;
+        PFN_vkWaitForFences WaitForFences = nullptr;
+        PFN_vkResetFences ResetFences = nullptr;
+        PFN_vkCreateBuffer CreateBuffer = nullptr;
+        PFN_vkDestroyBuffer DestroyBuffer = nullptr;
+        PFN_vkGetBufferMemoryRequirements GetBufferMemoryRequirements = nullptr;
+        PFN_vkAllocateMemory AllocateMemory = nullptr;
+        PFN_vkFreeMemory FreeMemory = nullptr;
+        PFN_vkBindBufferMemory BindBufferMemory = nullptr;
+        PFN_vkMapMemory MapMemory = nullptr;
+        PFN_vkUnmapMemory UnmapMemory = nullptr;
+        bool Load(const XrGraphicsBindingVulkanKHR& b); // false: something is missing, nothing kept
+        void Free();                                    // our pool and fences (after the GPU is done with them)
+    } vk;
+
     void WaitFence(UINT64 v); // until the GPU has passed v (no-op when it has)
     void Init(const void* bindingChain);
     void Release();
+};
+
+// One Vulkan staging buffer (host visible, mapped for its whole life).
+struct VkStaging {
+    VkBuffer buf = VK_NULL_HANDLE;
+    VkDeviceMemory mem = VK_NULL_HANDLE;
+    void* map = nullptr;
+    VkDeviceSize size = 0;
+    bool Ensure(Gfx& g, VkDeviceSize need); // reuses this buffer when big enough
+    void Free(Gfx& g);
 };
 
 class Panel {
@@ -54,6 +106,12 @@ private:
     UINT64 uploadSize[Gfx::kRing]{};
     int uploadNext = 0;
     ID3D12Fence* fence = nullptr; // the Gfx fence (outlives the panel, not owned), for Destroy
+    // Vulkan: swapchain images, staging buffers (ring like upload[]), and the Gfx they belong to (for Destroy;
+    // the session's Gfx outlives its panels).
+    std::vector<VkImage> vkImgs;
+    VkStaging vkUp[Gfx::kRing];
+    Gfx* vkGfx = nullptr;
+    bool UploadVulkan(Gfx& g, VkImage img, const uint32_t* src);
 };
 
 // CPU drawing (GDI+), output is premultiplied BGRA.
