@@ -1,3 +1,7 @@
+# 2026-12-21: v0.3.6 RELEASED as Latest on main (8eb66fd, tag v0.3.6) at the user's request, untested in headset
+Contents: Vulkan drawing + mirror sharpness/resize fix + editor icon. CI green (tag + main). Zip release/OpenXRCompanion-v0.3.6.zip
+(12 files, forward slashes, layer DLLs = the ones in Testing), notes release/notes-v0.3.6.md. Next fixes = v0.3.7.
+
 # RESUME HERE (2026-12-21): Vulkan drawing (branch vulkan-drawing off mirror-sharpness, local, not pushed)
 User asked for Vulkan drawing (for Bloodborne VR on shadPS4, which is Vulkan + OpenXR). D2R VR is D3D12, already covered.
 - panel.h/.cpp: Gfx::Vk loads the game's vulkan-1.dll at run time (VK_NO_PROTOTYPES, nothing linked), own command pool
